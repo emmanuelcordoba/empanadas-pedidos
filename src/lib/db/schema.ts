@@ -1,0 +1,81 @@
+import { relations } from "drizzle-orm";
+import { index, integer, pgEnum, pgTable, primaryKey, serial, text, timestamp } from "drizzle-orm/pg-core";
+import { FULFILLMENTS, PAYMENT_METHODS } from "../config";
+import { ORDER_STATUSES } from "../status";
+
+// Variedades y puntos de retiro quedan como text validado en la app:
+// así agregar una variedad no requiere migración.
+export const orderStatus = pgEnum("order_status", ORDER_STATUSES);
+export const fulfillment = pgEnum("fulfillment", FULFILLMENTS);
+export const paymentMethod = pgEnum("payment_method", PAYMENT_METHODS);
+
+export const orders = pgTable(
+  "orders",
+  {
+    id: serial().primaryKey(),
+    /** Token público e impredecible para que el cliente vea su pedido sin login. */
+    token: text().notNull().unique(),
+    status: orderStatus().notNull(),
+    customerName: text().notNull(),
+    phone: text().notNull(),
+    pickupPoint: text().notNull(),
+    fulfillment: fulfillment().notNull(),
+    address: text(),
+    notes: text(),
+    paymentMethod: paymentMethod().notNull(),
+    totalUnits: integer().notNull(),
+    subtotal: integer().notNull(),
+    /** null = todavía no cotizado (solo delivery). */
+    deliveryFee: integer(),
+    depositDue: integer().notNull(),
+    depositPaid: integer().notNull().default(0),
+    createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index().on(t.status), index().on(t.pickupPoint), index().on(t.createdAt)],
+);
+
+export const orderItems = pgTable(
+  "order_items",
+  {
+    orderId: integer()
+      .notNull()
+      .references(() => orders.id, { onDelete: "cascade" }),
+    variety: text().notNull(),
+    quantity: integer().notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.orderId, t.variety] })],
+);
+
+/** Historial de cambios de estado: quién cambió qué y cuándo (auditoría simple). */
+export const orderEvents = pgTable(
+  "order_events",
+  {
+    id: serial().primaryKey(),
+    orderId: integer()
+      .notNull()
+      .references(() => orders.id, { onDelete: "cascade" }),
+    fromStatus: orderStatus(),
+    toStatus: orderStatus().notNull(),
+    note: text(),
+    createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index().on(t.orderId)],
+);
+
+export const ordersRelations = relations(orders, ({ many }) => ({
+  items: many(orderItems),
+  events: many(orderEvents),
+}));
+
+export const orderItemsRelations = relations(orderItems, ({ one }) => ({
+  order: one(orders, { fields: [orderItems.orderId], references: [orders.id] }),
+}));
+
+export const orderEventsRelations = relations(orderEvents, ({ one }) => ({
+  order: one(orders, { fields: [orderEvents.orderId], references: [orders.id] }),
+}));
+
+export type Order = typeof orders.$inferSelect;
+export type OrderItem = typeof orderItems.$inferSelect;
+export type OrderWithItems = Order & { items: OrderItem[] };

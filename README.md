@@ -1,0 +1,96 @@
+# Empanadas por encargo · pedidos
+
+Página pública para tomar pedidos y panel para gestionarlos. Next.js 16 (App Router, Server Actions) + Postgres (Neon) + Drizzle ORM + Tailwind 4.
+
+## Qué hace
+
+**Clientes (`/`)**
+- Eligen cantidades por variedad, mezclando variedades. Mínimo media docena, siempre de a 6.
+- Ven el total en vivo y la promo (desde 24 unidades, $14.000 la docena).
+- Eligen retiro o delivery. En delivery, eligen el punto de retiro más cercano y cargan la dirección; el envío se cotiza después.
+- Al enviar, reciben un link privado `/pedido/<token>` con el estado, los montos y cómo pagar la seña.
+- Después de `ORDERS_CUTOFF`, el formulario se cierra solo.
+
+**Panel (`/admin`)**
+- Resumen por variedad y por punto (activos vs. confirmados): son las cantidades para encargar por mayor.
+- Caja: vendido, señas cobradas y saldo a cobrar.
+- Filtros por estado y punto, y búsqueda por nombre, teléfono o número de pedido.
+- Acciones: cotizar envío, registrar seña (confirma el pedido), marcar entregado, cancelar o reactivar.
+- Botón de WhatsApp con un mensaje armado según el estado (cotización, confirmación).
+- **Hoja de ruta por punto** (`/admin/hoja/sur`, `/admin/hoja/bosque`): qué llevar, a quién entregar y cuánto cobrar. Se imprime o se guarda como PDF para el cadete.
+
+## Estados
+
+```
+a_cotizar ──(costo de envío)──▶ esperando_sena ──(seña)──▶ confirmado ──▶ entregado
+   (solo delivery)               (retiro arranca acá)
+cualquiera activo ──▶ cancelado ──(reactivar)──▶ a_cotizar / esperando_sena
+```
+
+Las transiciones se validan en el servidor (`src/lib/status.ts`) y cada cambio queda en `order_events`.
+
+## Reglas de precio
+
+Están en `src/lib/config.ts` (precios, variedades, puntos) y `src/lib/pricing.ts`. El servidor recalcula todo y nunca confía en el total que manda el navegador.
+
+| Unidades | Precio |
+|---|---|
+| 6 | $7.500 |
+| 12 | $15.000 |
+| 18 | $22.500 |
+| 24 | $28.000 (promo) |
+| 30 | $35.000 (promo) |
+
+La seña es el 50% de las empanadas; el envío se cobra al entregar.
+
+## Deploy en Vercel (unos 10 minutos)
+
+1. **Subí el código a GitHub**: creá un repo vacío y, desde esta carpeta, ejecutá
+   `git init && git add . && git commit -m "init" && git branch -M main && git remote add origin <url> && git push -u origin main`.
+2. **Importá el proyecto en Vercel**: *Add New → Project →* elegí el repo. El framework se detecta solo.
+3. **Creá la base**: en el proyecto, *Storage → Create Database → Neon (Postgres)*, conectala al proyecto. Eso crea `DATABASE_URL`.
+4. **Cargá las variables** en *Settings → Environment Variables* (ver `.env.example`):
+   - `ADMIN_PASSWORD`: una contraseña larga.
+   - `AUTH_SECRET`: generala con `openssl rand -base64 32`.
+   - `ORDERS_CUTOFF`: fecha ISO con zona, ej. `2026-12-19T15:00:00-03:00`.
+   - `CUTOFF_LABEL`, `DELIVERY_DAY_LABEL`, `WHATSAPP_NUMBER` (formato `549381…`), `TRANSFER_ALIAS`, `TRANSFER_HOLDER`.
+5. **Creá las tablas**: en tu máquina, con la `DATABASE_URL` de Neon:
+   `npm install && DATABASE_URL="postgres://..." npm run db:migrate`
+6. **Redeployá** (*Deployments → Redeploy*) para que tome las variables. Listo.
+
+Para cambiar el cierre o la fecha de la próxima tanda, editá las variables y redeployá; no hace falta tocar código.
+
+## Desarrollo local
+
+```bash
+cp .env.example .env.local   # completar DATABASE_URL (Postgres local o Neon)
+npm install
+npm run db:migrate
+npm run dev
+npm test                     # reglas de precio, teléfonos, estados y resúmenes
+```
+
+## Seguridad y límites (conocidos)
+
+- El panel se protege con una contraseña única y una sesión JWT en cookie `httpOnly` de 7 días. `proxy.ts` filtra `/admin/*` y además **cada página y Server Action vuelve a validar la sesión**.
+- Contra bots: honeypot y validación con zod. **Sin rate limiting**: si aparece spam, conviene activar el *Firewall* de Vercel (regla por IP sobre `POST /`) o usar Upstash Ratelimit.
+- El link del cliente usa un token aleatorio de 96 bits y no es indexable. Quien tenga el link ve nombre, dirección y montos: no conviene publicarlo.
+- El panel trae todos los pedidos y filtra en memoria, lo cual alcanza para cientos de pedidos. Si crece, mover filtros y agregados a SQL (los índices ya están).
+- Variedades y puntos se guardan como texto validado: agregar una variedad es editar `config.ts`, sin migración. Si sacás una, los pedidos viejos la siguen mostrando.
+
+## Estructura
+
+```
+src/
+  app/
+    page.tsx, order-form.tsx, actions.ts     # formulario público + Server Action
+    pedido/[token]/page.tsx                  # seguimiento del cliente
+    admin/login, admin/(panel)/…             # panel, hoja de ruta, acciones
+  lib/
+    config.ts pricing.ts status.ts           # reglas de negocio (puras, testeadas)
+    orders.ts summary.ts phone.ts format.ts
+    auth.ts session.ts env.ts queries.ts
+    db/schema.ts db/index.ts
+  proxy.ts
+drizzle/                                     # migraciones SQL generadas
+```

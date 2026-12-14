@@ -1,0 +1,35 @@
+@import "tailwindcss";
+
+@theme {
+  --color-brasa: #2b1a12;
+  --color-brasa-soft: #3d2a20;
+  --color-mostaza: #f2b33d;
+  --color-mostaza-dark: #c98b14;
+  --color-crema: #fff6e8;
+  --color-masa: #f6ead6;
+  --font-sans: "Inter Variable", system-ui, sans-serif;
+  --font-display: "Bricolage Grotesque Variable", "Inter Variable", sans-serif;
+}
+
+body {
+  @apply bg-crema text-brasa antialiased;
+}
+
+/* Inputs numéricos sin flechas: usamos botones +/− propios. */
+input[type="number"]::-webkit-outer-spin-button,
+input[type="number"]::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+input[type="number"] {
+  -moz-appearance: textfield;
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+  body {
+    background: white;
+  }
+}
