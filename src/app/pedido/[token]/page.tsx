@@ -115,6 +115,12 @@ export default async function OrderPage({
               Transferí <strong>{formatMoney(t.depositPending)}</strong> al alias <strong className="select-all">{s.transferAlias}</strong>
               {s.transferHolder ? ` (a nombre de ${s.transferHolder})` : ""} y mandanos el comprobante.
             </p>
+          ) : order.paymentMethod === "transferencia" ? (
+            // Sin alias configurado todavía: se pasa por WhatsApp.
+            <p className="mt-2">
+              Escribinos por WhatsApp y te pasamos los datos para transferir la seña de{" "}
+              <strong>{formatMoney(t.depositPending)}</strong>.
+            </p>
           ) : (
             <p className="mt-2">
               Coordinamos por WhatsApp para que nos acerques la seña de <strong>{formatMoney(t.depositPending)}</strong>.
@@ -125,7 +131,9 @@ export default async function OrderPage({
               href={waLink(
                 s.whatsapp,
                 order.paymentMethod === "transferencia"
-                  ? `¡Hola! Te mando el comprobante de la seña del pedido ${code} (${order.customerName}).`
+                  ? s.transferAlias
+                    ? `¡Hola! Te mando el comprobante de la seña del pedido ${code} (${order.customerName}).`
+                    : `¡Hola! ¿Me pasás los datos para transferir la seña del pedido ${code} (${order.customerName})?`
                   : `¡Hola! Quiero coordinar la seña en efectivo del pedido ${code} (${order.customerName}).`,
               )}
               className="mt-5 inline-block rounded-2xl bg-mostaza px-6 py-3 font-extrabold text-brasa"
