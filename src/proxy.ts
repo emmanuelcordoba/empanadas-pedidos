@@ -6,8 +6,9 @@ export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
   if (pathname === "/admin/login") return NextResponse.next();
 
-  const ok = await verifySession(request.cookies.get(SESSION_COOKIE)?.value);
-  if (ok) return NextResponse.next();
+  // Solo verifica la firma; rol y estado del usuario se validan en cada página contra la base.
+  const claims = await verifySession(request.cookies.get(SESSION_COOKIE)?.value);
+  if (claims) return NextResponse.next();
 
   const url = request.nextUrl.clone();
   url.pathname = "/admin/login";

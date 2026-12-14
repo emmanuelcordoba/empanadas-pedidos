@@ -9,7 +9,19 @@ export default function LoginPage() {
     <main className="grid min-h-dvh place-items-center px-4">
       <form action={action} className="w-full max-w-sm rounded-3xl bg-white p-8 shadow-sm">
         <h1 className="font-display text-3xl font-extrabold">Panel de pedidos</h1>
-        <label htmlFor="password" className="mt-6 block font-semibold">
+        <label htmlFor="email" className="mt-6 block font-semibold">
+          Email
+        </label>
+        <input
+          id="email"
+          name="email"
+          type="email"
+          required
+          autoComplete="username"
+          defaultValue={state.email}
+          className="mt-2 w-full rounded-xl border border-stone-300 px-4 py-3"
+        />
+        <label htmlFor="password" className="mt-4 block font-semibold">
           Contraseña
         </label>
         <input

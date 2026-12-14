@@ -11,6 +11,14 @@ Página pública para tomar pedidos y panel para gestionarlos. Next.js 16 (App R
 - Al enviar, reciben un link privado `/pedido/<token>` con el estado, los montos y cómo pagar la seña.
 - Después de `ORDERS_CUTOFF`, el formulario se cierra solo.
 
+**Usuarios y roles**
+- **Admin**: ve y gestiona todo, incluidos los usuarios (`/admin/usuarios`).
+- **Cadete**: solo ve la hoja de ruta de su punto y marca entregas. Si entra a otra página, vuelve a su hoja.
+- Primer acceso: mientras no existe ningún usuario, entrar con tu email y `ADMIN_PASSWORD` te crea como admin. Después esa contraseña deja de servir.
+- Desactivar a alguien o cambiarle la contraseña cierra sus sesiones al instante (la sesión se revalida contra la base en cada request).
+- Cada cambio de estado queda en `order_events` con el usuario que lo hizo.
+- Cada uno cambia su propia contraseña en `/admin/cuenta`. No puede quedar el sistema sin un admin activo.
+
 **Panel (`/admin`)**
 - Resumen por variedad y por punto (activos vs. confirmados): son las cantidades para encargar por mayor.
 - Caja: vendido, señas cobradas y saldo a cobrar.
@@ -70,7 +78,8 @@ npm test                     # reglas de precio, teléfonos, estados y resúmene
 
 ## Seguridad y límites (conocidos)
 
-- El panel se protege con una contraseña única y una sesión JWT en cookie `httpOnly` de 7 días. `proxy.ts` filtra `/admin/*` y además **cada página y Server Action vuelve a validar la sesión**.
+- Contraseñas con scrypt (sal por usuario, parámetros guardados en el hash). Login con demora fija ante error y verificación contra un hash de relleno cuando el email no existe, para no revelar qué emails están registrados.
+- Sesión JWT en cookie `httpOnly` de 7 días con `sessionVersion`. `proxy.ts` filtra `/admin/*` por firma, y **cada página y Server Action revalida usuario, rol y versión contra la base**.
 - Contra bots: honeypot y validación con zod. **Sin rate limiting**: si aparece spam, conviene activar el *Firewall* de Vercel (regla por IP sobre `POST /`) o usar Upstash Ratelimit.
 - El link del cliente usa un token aleatorio de 96 bits y no es indexable. Quien tenga el link ve nombre, dirección y montos: no conviene publicarlo.
 - El panel trae todos los pedidos y filtra en memoria, lo cual alcanza para cientos de pedidos. Si crece, mover filtros y agregados a SQL (los índices ya están).

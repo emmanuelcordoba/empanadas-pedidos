@@ -1,11 +1,12 @@
 import { notFound } from "next/navigation";
 import { PICKUP_POINTS, varietyName, VARIETIES } from "@/lib/config";
-import { requireAdmin } from "@/lib/auth";
+import { requirePointAccess } from "@/lib/auth";
 import { saleSettings } from "@/lib/env";
 import { formatMoney, orderCode } from "@/lib/format";
 import { orderTotals } from "@/lib/orders";
 import { formatPhone } from "@/lib/phone";
 import { getAllOrders } from "@/lib/queries";
+import { toggleDelivered } from "../../../actions";
 import { PrintButton } from "./print-button";
 
 /**
@@ -13,10 +14,10 @@ import { PrintButton } from "./print-button";
  * Incluye solo pedidos confirmados (con seña); los entregados quedan tachados para control.
  */
 export default async function RouteSheet({ params }: { params: Promise<{ punto: string }> }) {
-  await requireAdmin();
   const { punto } = await params;
   const point = PICKUP_POINTS.find((p) => p.id === punto);
   if (!point) notFound();
+  await requirePointAccess(point.id);
 
   const { deliveryDayLabel } = saleSettings();
   const all = await getAllOrders();
@@ -61,8 +62,56 @@ export default async function RouteSheet({ params }: { params: Promise<{ punto: 
         </ul>
       </section>
 
-      <section className="overflow-x-auto rounded-2xl bg-white p-4 shadow-sm print:shadow-none">
-        <table className="w-full min-w-[720px] text-left text-sm">
+      {/* Celular: tarjetas (los cadetes la usan en la calle). */}
+      <section className="grid gap-3 sm:hidden print:hidden">
+        {list.length === 0 && <p className="text-stone-500">Todavía no hay pedidos confirmados para este punto.</p>}
+        {list.map((o) => {
+          const t = orderTotals(o);
+          const done = o.status === "entregado";
+          return (
+            <article key={o.id} className={`rounded-2xl bg-white p-4 shadow-sm ${done ? "opacity-60" : ""}`}>
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <p className="font-display text-lg font-extrabold">
+                    {orderCode(o.id)} · {o.customerName}
+                  </p>
+                  <a href={`tel:+${o.phone}`} className="text-sm text-stone-600 underline">
+                    {formatPhone(o.phone)}
+                  </a>
+                </div>
+                <p className="text-right">
+                  <span className="block text-xs text-stone-500">Cobrar</span>
+                  <span className="text-lg font-extrabold tabular-nums">{formatMoney(t.balance)}</span>
+                </p>
+              </div>
+              <p className="mt-2 text-sm">
+                {o.fulfillment === "delivery" ? (
+                  <>
+                    <strong>Delivery:</strong> {o.address}
+                  </>
+                ) : (
+                  <strong>Retira en el punto</strong>
+                )}
+              </p>
+              <p className="mt-1 text-sm">{o.items.map((it) => `${it.quantity} ${varietyName(it.variety)}`).join(", ")}</p>
+              {o.notes && <p className="mt-1 text-sm text-stone-500 italic">{o.notes}</p>}
+              <form action={toggleDelivered} className="mt-3">
+                <input type="hidden" name="id" value={o.id} />
+                <input type="hidden" name="delivered" value={done ? "0" : "1"} />
+                <button
+                  type="submit"
+                  className={`min-h-11 w-full rounded-xl font-semibold ${done ? "bg-stone-100 text-stone-700" : "bg-brasa text-crema"}`}
+                >
+                  {done ? "Entregado ✓ · Deshacer" : "Marcar entregado"}
+                </button>
+              </form>
+            </article>
+          );
+        })}
+      </section>
+
+      <section className="hidden overflow-x-auto rounded-2xl bg-white p-4 shadow-sm sm:block print:block print:shadow-none">
+        <table className="w-full min-w-[820px] text-left text-sm">
           <thead className="text-stone-500">
             <tr>
               <th className="py-2">✓</th>
@@ -71,6 +120,7 @@ export default async function RouteSheet({ params }: { params: Promise<{ punto: 
               <th className="py-2">Entrega</th>
               <th className="py-2">Empanadas</th>
               <th className="py-2 text-right">Cobrar</th>
+              <th className="no-print py-2" aria-label="Acción"></th>
             </tr>
           </thead>
           <tbody className="divide-y divide-stone-100 align-top">
@@ -100,12 +150,24 @@ export default async function RouteSheet({ params }: { params: Promise<{ punto: 
                   </td>
                   <td className="py-2">{o.items.map((it) => `${it.quantity} ${varietyName(it.variety)}`).join(", ")}</td>
                   <td className="py-2 text-right font-semibold tabular-nums">{formatMoney(t.balance)}</td>
+                  <td className="no-print py-2 pl-3 text-right no-underline">
+                    <form action={toggleDelivered}>
+                      <input type="hidden" name="id" value={o.id} />
+                      <input type="hidden" name="delivered" value={done ? "0" : "1"} />
+                      <button
+                        type="submit"
+                        className={`min-h-10 rounded-xl px-3 py-2 text-sm font-semibold whitespace-nowrap ${done ? "bg-stone-100 text-stone-700" : "bg-brasa text-crema"}`}
+                      >
+                        {done ? "Deshacer" : "Entregado"}
+                      </button>
+                    </form>
+                  </td>
                 </tr>
               );
             })}
             {list.length === 0 && (
               <tr>
-                <td colSpan={6} className="py-4 text-stone-500">
+                <td colSpan={7} className="py-4 text-stone-500">
                   Todavía no hay pedidos confirmados para este punto.
                 </td>
               </tr>

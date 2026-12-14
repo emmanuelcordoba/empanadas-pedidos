@@ -1,5 +1,6 @@
 import { relations } from "drizzle-orm";
-import { index, integer, pgEnum, pgTable, primaryKey, serial, text, timestamp } from "drizzle-orm/pg-core";
+import { boolean, index, integer, pgEnum, pgTable, primaryKey, serial, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
 import { FULFILLMENTS, PAYMENT_METHODS } from "../config";
 import { ORDER_STATUSES } from "../status";
 
@@ -8,6 +9,27 @@ import { ORDER_STATUSES } from "../status";
 export const orderStatus = pgEnum("order_status", ORDER_STATUSES);
 export const fulfillment = pgEnum("fulfillment", FULFILLMENTS);
 export const paymentMethod = pgEnum("payment_method", PAYMENT_METHODS);
+export const userRole = pgEnum("user_role", ["admin", "cadete"]);
+
+export const users = pgTable(
+  "users",
+  {
+    id: serial().primaryKey(),
+    name: text().notNull(),
+    /** Siempre en minúsculas (se normaliza al guardar). */
+    email: text().notNull(),
+    passwordHash: text().notNull(),
+    role: userRole().notNull(),
+    /** Solo cadetes: el punto cuya hoja de ruta ven. */
+    pickupPoint: text(),
+    active: boolean().notNull().default(true),
+    /** Se incrementa al cambiar contraseña o desactivar: invalida las sesiones abiertas. */
+    sessionVersion: integer().notNull().default(1),
+    lastLoginAt: timestamp({ withTimezone: true }),
+    createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("users_email_lower_unique").on(sql`lower(${t.email})`)],
+);
 
 export const orders = pgTable(
   "orders",
@@ -58,6 +80,8 @@ export const orderEvents = pgTable(
     fromStatus: orderStatus(),
     toStatus: orderStatus().notNull(),
     note: text(),
+    /** Quién hizo el cambio (null = el cliente o el sistema). */
+    userId: integer().references(() => users.id, { onDelete: "set null" }),
     createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index().on(t.orderId)],
@@ -74,8 +98,11 @@ export const orderItemsRelations = relations(orderItems, ({ one }) => ({
 
 export const orderEventsRelations = relations(orderEvents, ({ one }) => ({
   order: one(orders, { fields: [orderEvents.orderId], references: [orders.id] }),
+  user: one(users, { fields: [orderEvents.userId], references: [users.id] }),
 }));
 
 export type Order = typeof orders.$inferSelect;
 export type OrderItem = typeof orderItems.$inferSelect;
 export type OrderWithItems = Order & { items: OrderItem[] };
+export type User = typeof users.$inferSelect;
+export type UserRole = User["role"];
