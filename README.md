@@ -54,9 +54,7 @@ La seña es el 50% de las empanadas; el envío se cobra al entregar.
    - `AUTH_SECRET`: generala con `openssl rand -base64 32`.
    - `ORDERS_CUTOFF`: fecha ISO con zona, ej. `2026-12-19T15:00:00-03:00`.
    - `CUTOFF_LABEL`, `DELIVERY_DAY_LABEL`, `WHATSAPP_NUMBER` (formato `549381…`), `TRANSFER_ALIAS`, `TRANSFER_HOLDER`.
-5. **Creá las tablas**: en tu máquina, con la `DATABASE_URL` de Neon:
-   `npm install && DATABASE_URL="postgres://..." npm run db:migrate`
-6. **Redeployá** (*Deployments → Redeploy*) para que tome las variables. Listo.
+5. **Redeployá** (*Deployments → Redeploy*). El script `vercel-build` corre las migraciones (`drizzle-kit migrate`, idempotente) antes del build cuando existe `DATABASE_URL`, usando `DATABASE_URL_UNPOOLED` si está.
 
 Para cambiar el cierre o la fecha de la próxima tanda, editá las variables y redeployá; no hace falta tocar código.
 
