@@ -3,10 +3,11 @@ import type { Metadata, Viewport } from "next";
 import "@fontsource-variable/inter/wght.css";
 import "@fontsource-variable/bricolage-grotesque/wght.css";
 import "./globals.css";
+import { PICKUP_POINTS } from "@/lib/config";
 
 export const metadata: Metadata = {
   title: "Empanadas caseras · Pedidos por encargo",
-  description: "Hacé tu pedido de empanadas caseras. Retiro en Barrio Sur o Barrio El Bosque, o delivery.",
+  description: `Hacé tu pedido de empanadas caseras. Entrega en ${PICKUP_POINTS.map((p) => p.name).join(" o ")}, o delivery.`,
 };
 
 export const viewport: Viewport = { themeColor: "#2b1a12" };

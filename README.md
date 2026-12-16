@@ -23,9 +23,10 @@ Página pública para tomar pedidos y panel para gestionarlos. Next.js 16 (App R
 - Resumen por variedad y por punto (activos vs. confirmados): son las cantidades para encargar por mayor.
 - Caja: vendido, señas cobradas y saldo a cobrar.
 - Filtros por estado y punto, y búsqueda por nombre, teléfono o número de pedido.
-- Acciones: cotizar envío, registrar seña (confirma el pedido), marcar entregado, cancelar o reactivar.
+- Acciones: cotizar envío, registrar seña (confirma el pedido), **confirmar sin seña** (pedidos de confianza: seña $0), marcar entregado, cancelar o reactivar.
+- **Editar pedido** (`/admin/pedido/<id>`): cantidades, datos del cliente, entrega, pago, notas y envío. Recalcula precio y seña con las mismas reglas del formulario público (`src/lib/order-input.ts`), ajusta el estado si cambia la modalidad (`src/lib/order-edit.ts`), detecta si otra persona lo editó al mismo tiempo y deja el detalle del cambio en el historial.
 - Botón de WhatsApp con un mensaje armado según el estado (cotización, confirmación).
-- **Hoja de ruta por punto** (`/admin/hoja/sur`, `/admin/hoja/bosque`): qué llevar, a quién entregar y cuánto cobrar. Se imprime o se guarda como PDF para el cadete.
+- **Hoja de ruta por punto** (`/admin/hoja/sur`, `/admin/hoja/modelo`): qué llevar, a quién entregar y cuánto cobrar. Se imprime o se guarda como PDF para el cadete.
 
 ## Estados
 

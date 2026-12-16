@@ -4,7 +4,8 @@ import { formatDateTime, formatMoney, orderCode } from "@/lib/format";
 import { orderTotals } from "@/lib/orders";
 import { formatPhone, waLink } from "@/lib/phone";
 import { STATUS_META } from "@/lib/status";
-import { changeStatus, registerDeposit, setDeliveryFee } from "../actions";
+import Link from "next/link";
+import { changeStatus, confirmWithoutDeposit, registerDeposit, setDeliveryFee } from "../actions";
 
 const btn = "min-h-10 rounded-xl px-3 py-2 text-sm font-semibold";
 
@@ -32,7 +33,7 @@ export function OrderCard({ order: o, origin, deliveryDay }: { order: OrderWithI
   const link = `${origin}/pedido/${o.token}`;
 
   return (
-    <article className="rounded-2xl bg-white p-4 shadow-sm">
+    <article id={`pedido-${o.id}`} className="scroll-mt-4 rounded-2xl bg-white p-4 shadow-sm">
       <header className="flex flex-wrap items-start justify-between gap-2">
         <div>
           <h3 className="font-display text-xl font-extrabold">
@@ -75,7 +76,7 @@ export function OrderCard({ order: o, origin, deliveryDay }: { order: OrderWithI
         <div>
           <dt className="text-stone-500">Seña ({o.paymentMethod})</dt>
           <dd className="font-semibold">
-            {formatMoney(o.depositPaid)} / {formatMoney(o.depositDue)}
+            {o.depositDue === 0 && o.status !== "esperando_sena" ? "Sin seña" : `${formatMoney(o.depositPaid)} / ${formatMoney(o.depositDue)}`}
           </dd>
         </div>
         <div>
@@ -126,6 +127,14 @@ export function OrderCard({ order: o, origin, deliveryDay }: { order: OrderWithI
             </button>
           </form>
         )}
+        {o.status === "esperando_sena" && (
+          <form action={confirmWithoutDeposit}>
+            <input type="hidden" name="id" value={o.id} />
+            <button type="submit" className={`${btn} border border-emerald-700 text-emerald-800`}>
+              Confirmar sin seña
+            </button>
+          </form>
+        )}
 
         {o.status === "confirmado" && (
           <StatusButton id={o.id} to="entregado" className="bg-brasa text-crema">
@@ -144,6 +153,11 @@ export function OrderCard({ order: o, origin, deliveryDay }: { order: OrderWithI
         )}
 
         <div className="ml-auto flex flex-wrap gap-2">
+          {o.status !== "entregado" && (
+            <Link href={`/admin/pedido/${o.id}`} className={`${btn} bg-stone-100`}>
+              Editar
+            </Link>
+          )}
           <a
             href={waLink(o.phone, customerMessage(o, link, deliveryDay))}
             target="_blank"

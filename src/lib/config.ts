@@ -18,7 +18,7 @@ export const VARIETY_IDS = VARIETIES.map((v) => v.id) as [VarietyId, ...VarietyI
 
 export const PICKUP_POINTS = [
   { id: "sur", name: "Barrio Sur" },
-  { id: "bosque", name: "Barrio El Bosque" },
+  { id: "modelo", name: "Barrio Modelo" },
 ] as const;
 
 export type PickupPointId = (typeof PICKUP_POINTS)[number]["id"];

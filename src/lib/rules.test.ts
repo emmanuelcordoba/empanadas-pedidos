@@ -89,7 +89,7 @@ describe("totales y resumen", () => {
       items: [{ orderId: 1, variety: "carne", quantity: 12 }, { orderId: 1, variety: "pollo", quantity: 12 }],
     },
     {
-      ...base, id: 2, status: "esperando_sena", customerName: "Beto", pickupPoint: "bosque", fulfillment: "retiro",
+      ...base, id: 2, status: "esperando_sena", customerName: "Beto", pickupPoint: "modelo", fulfillment: "retiro",
       address: null, totalUnits: 6, subtotal: 7_500, deliveryFee: null, depositDue: 3_750,
       items: [{ orderId: 2, variety: "carne", quantity: 6 }],
     },
@@ -108,7 +108,7 @@ describe("totales y resumen", () => {
   it("agrega por variedad y punto, ignorando cancelados", () => {
     const s = summarize(orders);
     const carne = s.varieties.find((v) => v.id === "carne")!;
-    expect(carne).toMatchObject({ active: 18, confirmed: 12, byPoint: { sur: 12, bosque: 6 } });
+    expect(carne).toMatchObject({ active: 18, confirmed: 12, byPoint: { sur: 12, modelo: 6 } });
     expect(s.varieties.find((v) => v.id === "caprese")!.active).toBe(0);
     expect(s.totals).toMatchObject({ active: 30, confirmed: 24 });
     expect(s.money).toEqual({ sold: 37_500, depositsCollected: 14_000, balanceToCollect: 23_500 });

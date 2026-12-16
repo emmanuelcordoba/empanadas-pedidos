@@ -79,10 +79,12 @@ export default async function OrderPage({
             <dt>Total</dt>
             <dd>{formatMoney(t.total)}</dd>
           </div>
-          <div className="flex justify-between text-stone-700">
-            <dt>Seña (50% de las empanadas)</dt>
-            <dd>{formatMoney(order.depositDue)}</dd>
-          </div>
+          {order.depositDue > 0 && (
+            <div className="flex justify-between text-stone-700">
+              <dt>Seña (50% de las empanadas)</dt>
+              <dd>{formatMoney(order.depositDue)}</dd>
+            </div>
+          )}
           {order.depositPaid > 0 && (
             <div className="flex justify-between text-stone-700">
               <dt>Seña recibida</dt>

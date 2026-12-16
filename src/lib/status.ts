@@ -25,7 +25,7 @@ export const STATUS_META: Record<OrderStatus, { label: string; customer: string;
   },
   confirmado: {
     label: "Confirmado",
-    customer: "¡Pedido confirmado! Recibimos tu seña.",
+    customer: "¡Pedido confirmado!",
     tone: "bg-emerald-100 text-emerald-900",
   },
   entregado: {

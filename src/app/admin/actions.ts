@@ -4,6 +4,7 @@ import { and, eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireAdmin, requireUser } from "@/lib/auth";
+import { PRICING } from "@/lib/config";
 import { db } from "@/lib/db";
 import { orderEvents, orders } from "@/lib/db/schema";
 import { canTransition, ORDER_STATUSES, type OrderStatus } from "@/lib/status";
@@ -63,11 +64,25 @@ export async function registerDeposit(formData: FormData) {
   await transition(user.id, data.id, "confirmado", { depositPaid: data.paid }, `Seña recibida: $${data.paid}`);
 }
 
+/** Confirma sin pedir seña (pedidos de confianza): seña exigida y pagada quedan en $0. */
+export async function confirmWithoutDeposit(formData: FormData) {
+  const user = await requireAdmin();
+  const data = z.object({ id }).parse(Object.fromEntries(formData));
+  await transition(user.id, data.id, "confirmado", { depositDue: 0, depositPaid: 0 }, "Confirmado sin seña");
+}
+
 /** Cambios de estado sin datos extra: entregar, cancelar, reactivar, volver atrás. Solo admin. */
 export async function changeStatus(formData: FormData) {
   const user = await requireAdmin();
   const data = z.object({ id, to: z.enum(ORDER_STATUSES) }).parse(Object.fromEntries(formData));
-  await transition(user.id, data.id, data.to);
+
+  // Si vuelve a "esperando seña" un pedido que se había confirmado sin seña, se restaura el 50%.
+  let patch: Partial<typeof orders.$inferInsert> = {};
+  if (data.to === "esperando_sena") {
+    const o = await db.query.orders.findFirst({ where: eq(orders.id, data.id), columns: { subtotal: true, depositDue: true } });
+    if (o && o.depositDue === 0) patch = { depositDue: Math.ceil(o.subtotal * PRICING.depositRate) };
+  }
+  await transition(user.id, data.id, data.to, patch);
 }
 
 /**
