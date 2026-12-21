@@ -4,7 +4,7 @@ import { and, eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireAdmin, requireUser } from "@/lib/auth";
-import { PRICING } from "@/lib/config";
+import { PICKUP_POINT_IDS, PRICING } from "@/lib/config";
 import { db } from "@/lib/db";
 import { orderEvents, orders } from "@/lib/db/schema";
 import { canTransition, ORDER_STATUSES, type OrderStatus } from "@/lib/status";
@@ -98,5 +98,29 @@ export async function toggleDelivered(formData: FormData) {
   });
   if (!order) return;
   if (user.role !== "admin" && user.pickupPoint !== order.pickupPoint) throw new Error("Sin permiso para este pedido");
-  await transition(user.id, data.id, data.delivered === "1" ? "entregado" : "confirmado");
+  // Deshacer una entrega vuelve a "listo": el pedido ya estaba físicamente disponible.
+  await transition(user.id, data.id, data.delivered === "1" ? "entregado" : "listo");
+}
+
+/**
+ * Cuando llega el pedido del proveedor: pasa a "listo" todos los confirmados
+ * (opcionalmente de un punto) en una sola operación, con un evento por pedido.
+ */
+export async function markConfirmedAsReady(formData: FormData) {
+  const user = await requireAdmin();
+  const { punto } = z.object({ punto: z.enum(PICKUP_POINT_IDS).optional() }).parse({ punto: formData.get("punto") || undefined });
+
+  await db.transaction(async (tx) => {
+    const updated = await tx
+      .update(orders)
+      .set({ status: "listo", updatedAt: new Date() })
+      .where(and(eq(orders.status, "confirmado"), punto ? eq(orders.pickupPoint, punto) : undefined))
+      .returning({ id: orders.id });
+    if (updated.length > 0) {
+      await tx.insert(orderEvents).values(
+        updated.map((o) => ({ orderId: o.id, fromStatus: "confirmado" as const, toStatus: "listo" as const, note: "Marcado listo (en lote)", userId: user.id })),
+      );
+    }
+  });
+  revalidatePath("/admin", "layout");
 }

@@ -22,6 +22,13 @@
       "when": 1797453734750,
       "tag": "0002_rename_bosque_modelo",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1797874323640,
+      "tag": "0003_estado_listo",
+      "breakpoints": true
     }
   ]
 }

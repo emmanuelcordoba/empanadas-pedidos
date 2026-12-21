@@ -7,6 +7,7 @@ import { getAllOrders, publicOrigin } from "@/lib/queries";
 import { unitsLabel } from "@/lib/pricing";
 import { ORDER_STATUSES, STATUS_META, type OrderStatus } from "@/lib/status";
 import { summarize } from "@/lib/summary";
+import { markConfirmedAsReady } from "../actions";
 import { OrderCard } from "./order-card";
 
 type Search = { estado?: string; punto?: string; q?: string };
@@ -136,6 +137,20 @@ export default async function AdminHome({ searchParams }: { searchParams: Promis
           </form>
         </div>
       </section>
+
+      {/* Sin búsqueda activa: así lo que se ve coincide con lo que se marca. */}
+      {estado === "confirmado" && !q && list.length > 0 && (
+        <form action={markConfirmedAsReady} className="flex flex-wrap items-center gap-3 rounded-2xl bg-violet-50 p-4">
+          {punto && <input type="hidden" name="punto" value={punto} />}
+          <p className="text-sm text-violet-950">
+            ¿Llegó el pedido del proveedor? Pasá {list.length === 1 ? "este pedido" : `estos ${list.length} pedidos`}
+            {punto ? ` de ${PICKUP_POINTS.find((p) => p.id === punto)?.name}` : ""} a «Listo para entregar» de una vez.
+          </p>
+          <button type="submit" className="ml-auto min-h-10 rounded-xl bg-violet-700 px-4 py-2 text-sm font-semibold text-white">
+            Marcar {list.length === 1 ? "como listo" : `los ${list.length} como listos`}
+          </button>
+        </form>
+      )}
 
       <section className="grid gap-3 lg:grid-cols-2">
         {list.length === 0 && <p className="text-stone-600">No hay pedidos con estos filtros.</p>}

@@ -8,10 +8,17 @@ import { formatPhone } from "@/lib/phone";
 import { getAllOrders } from "@/lib/queries";
 import { toggleDelivered } from "../../../actions";
 import { PrintButton } from "./print-button";
+import { STATUS_META } from "@/lib/status";
+import type { OrderStatus } from "@/lib/status";
+
+function StatusBadge({ status }: { status: OrderStatus }) {
+  if (status === "entregado") return null;
+  return <span className={`ml-2 inline-block rounded-full px-2 py-0.5 align-middle text-xs font-bold ${STATUS_META[status].tone}`}>{STATUS_META[status].label}</span>;
+}
 
 /**
  * Hoja de ruta del cadete de un punto: qué empanadas llevar, a quién entregar y cuánto cobrar.
- * Incluye solo pedidos confirmados (con seña); los entregados quedan tachados para control.
+ * Incluye pedidos confirmados y listos (primero los listos); los entregados quedan tachados para control.
  */
 export default async function RouteSheet({ params }: { params: Promise<{ punto: string }> }) {
   const { punto } = await params;
@@ -22,7 +29,7 @@ export default async function RouteSheet({ params }: { params: Promise<{ punto: 
   const { deliveryDayLabel } = saleSettings();
   const all = await getAllOrders();
   const list = all
-    .filter((o) => o.pickupPoint === point.id && (o.status === "confirmado" || o.status === "entregado"))
+    .filter((o) => o.pickupPoint === point.id && (o.status === "confirmado" || o.status === "listo" || o.status === "entregado"))
     .sort((a, b) => Number(a.fulfillment === "delivery") - Number(b.fulfillment === "delivery") || a.id - b.id);
 
   const totals = VARIETIES.map((v) => ({
@@ -75,6 +82,9 @@ export default async function RouteSheet({ params }: { params: Promise<{ punto: 
                   <p className="font-display text-lg font-extrabold">
                     {orderCode(o.id)} · {o.customerName}
                   </p>
+                  <div className="-ml-2 mb-1">
+                    <StatusBadge status={o.status} />
+                  </div>
                   <a href={`tel:+${o.phone}`} className="text-sm text-stone-600 underline">
                     {formatPhone(o.phone)}
                   </a>
@@ -132,7 +142,10 @@ export default async function RouteSheet({ params }: { params: Promise<{ punto: 
                   <td className="py-2">
                     <span className="inline-block size-5 rounded border border-stone-400 text-center leading-5">{done ? "✓" : ""}</span>
                   </td>
-                  <td className="py-2 font-semibold">{orderCode(o.id)}</td>
+                  <td className="py-2 font-semibold">
+                    {orderCode(o.id)}
+                    <StatusBadge status={o.status} />
+                  </td>
                   <td className="py-2">
                     {o.customerName}
                     <span className="block text-stone-500">{formatPhone(o.phone)}</span>

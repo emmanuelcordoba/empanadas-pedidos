@@ -3,7 +3,7 @@ import type { OrderWithItems } from "./db/schema";
 import { orderTotals } from "./orders";
 import { ACTIVE_STATUSES, ORDER_STATUSES, type OrderStatus } from "./status";
 
-const CONFIRMED: readonly OrderStatus[] = ["confirmado", "entregado"];
+const CONFIRMED: readonly OrderStatus[] = ["confirmado", "listo", "entregado"];
 
 export type VarietyRow = {
   id: string;

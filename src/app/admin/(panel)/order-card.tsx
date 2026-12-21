@@ -22,6 +22,8 @@ function customerMessage(o: OrderWithItems, link: string, deliveryDay: string): 
       ].join("\n");
     case "confirmado":
       return `¡Hola ${o.customerName}! Tu pedido ${code} está confirmado.${deliveryDay ? ` Entrega: ${deliveryDay}.` : ""} Saldo a abonar: ${formatMoney(t.balance)}. ${link}`;
+    case "listo":
+      return `¡Hola ${o.customerName}! Tu pedido ${code} ya está listo para entregar. ¿Coordinamos la ${o.fulfillment === "delivery" ? "entrega" : "retiro"}? Saldo a abonar: ${formatMoney(t.balance)}. ${link}`;
     default:
       return `¡Hola ${o.customerName}! Te escribo por tu pedido ${code}: ${link}`;
   }
@@ -137,12 +139,27 @@ export function OrderCard({ order: o, origin, deliveryDay }: { order: OrderWithI
         )}
 
         {o.status === "confirmado" && (
-          <StatusButton id={o.id} to="entregado" className="bg-brasa text-crema">
-            Marcar entregado
-          </StatusButton>
+          <>
+            <StatusButton id={o.id} to="listo" className="bg-violet-700 text-white">
+              Listo para entregar
+            </StatusButton>
+            <StatusButton id={o.id} to="entregado" className="bg-stone-100">
+              Entregado
+            </StatusButton>
+          </>
+        )}
+        {o.status === "listo" && (
+          <>
+            <StatusButton id={o.id} to="entregado" className="bg-brasa text-crema">
+              Marcar entregado
+            </StatusButton>
+            <StatusButton id={o.id} to="confirmado" className="bg-stone-100">
+              Volver a confirmado
+            </StatusButton>
+          </>
         )}
         {o.status === "entregado" && (
-          <StatusButton id={o.id} to="confirmado" className="bg-stone-100">
+          <StatusButton id={o.id} to="listo" className="bg-stone-100">
             Deshacer entrega
           </StatusButton>
         )}

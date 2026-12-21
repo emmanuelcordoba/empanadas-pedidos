@@ -69,6 +69,10 @@ describe("estados", () => {
     expect(canTransition("a_cotizar", "confirmado")).toBe(false);
     expect(canTransition("esperando_sena", "confirmado")).toBe(true);
     expect(canTransition("entregado", "cancelado")).toBe(false);
+    expect(canTransition("confirmado", "listo")).toBe(true);
+    expect(canTransition("listo", "entregado")).toBe(true);
+    expect(canTransition("esperando_sena", "listo")).toBe(false);
+    expect(canTransition("entregado", "listo")).toBe(true);
   });
 });
 

@@ -1,15 +1,15 @@
 /**
  * Máquina de estados del pedido.
  *
- *   a_cotizar ──(costo de envío)──▶ esperando_sena ──(seña recibida)──▶ confirmado ──▶ entregado
- *        └──────────────┬──────────────────┴──────────────────────────────┘
+ *   a_cotizar ──(costo de envío)──▶ esperando_sena ──(seña recibida)──▶ confirmado ──(llegó del proveedor)──▶ listo ──▶ entregado
+ *        └──────────────┬──────────────────┴──────────────────────────────┴──────────────────────────┘
  *                       ▼
  *                   cancelado ──(reactivar)──▶ esperando_sena / a_cotizar
  *
  * Los pedidos con retiro nacen en "esperando_sena": no hay nada que cotizar.
  */
 
-export const ORDER_STATUSES = ["a_cotizar", "esperando_sena", "confirmado", "entregado", "cancelado"] as const;
+export const ORDER_STATUSES = ["a_cotizar", "esperando_sena", "confirmado", "listo", "entregado", "cancelado"] as const;
 export type OrderStatus = (typeof ORDER_STATUSES)[number];
 
 export const STATUS_META: Record<OrderStatus, { label: string; customer: string; tone: string }> = {
@@ -28,6 +28,11 @@ export const STATUS_META: Record<OrderStatus, { label: string; customer: string;
     customer: "¡Pedido confirmado!",
     tone: "bg-emerald-100 text-emerald-900",
   },
+  listo: {
+    label: "Listo para entregar",
+    customer: "¡Tu pedido está listo! Te escribimos para coordinar la entrega.",
+    tone: "bg-violet-100 text-violet-900",
+  },
   entregado: {
     label: "Entregado",
     customer: "Pedido entregado. ¡Que lo disfrutes!",
@@ -43,8 +48,10 @@ export const STATUS_META: Record<OrderStatus, { label: string; customer: string;
 const TRANSITIONS: Record<OrderStatus, readonly OrderStatus[]> = {
   a_cotizar: ["esperando_sena", "cancelado"],
   esperando_sena: ["confirmado", "a_cotizar", "cancelado"],
-  confirmado: ["entregado", "esperando_sena", "cancelado"],
-  entregado: ["confirmado"],
+  // confirmado → entregado se permite por si un pedido se entrega sin pasar por "listo".
+  confirmado: ["listo", "entregado", "esperando_sena", "cancelado"],
+  listo: ["entregado", "confirmado", "cancelado"],
+  entregado: ["listo", "confirmado"],
   cancelado: ["a_cotizar", "esperando_sena"],
 };
 
@@ -58,4 +65,4 @@ export function initialStatus(fulfillment: "retiro" | "delivery"): OrderStatus {
 }
 
 /** Estados que cuentan para producción y compras. */
-export const ACTIVE_STATUSES: readonly OrderStatus[] = ["a_cotizar", "esperando_sena", "confirmado", "entregado"];
+export const ACTIVE_STATUSES: readonly OrderStatus[] = ["a_cotizar", "esperando_sena", "confirmado", "listo", "entregado"];
