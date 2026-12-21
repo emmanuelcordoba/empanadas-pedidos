@@ -8,14 +8,20 @@ const CONFIRMED: readonly OrderStatus[] = ["confirmado", "entregado"];
 export type VarietyRow = {
   id: string;
   name: string;
-  /** Unidades de pedidos activos por punto. */
+  /** Unidades por punto, de los estados contados (por defecto, los activos). */
   byPoint: Record<string, number>;
+  /** Unidades totales de los estados contados. */
   active: number;
   confirmed: number;
 };
 
-/** Resumen para compras/producción y caja. Puro, testeable, O(pedidos × ítems). */
-export function summarize(list: OrderWithItems[]) {
+/**
+ * Resumen para compras/producción y caja. Puro, testeable, O(pedidos × ítems).
+ * `statuses` define qué pedidos suman en la tabla por variedad (p. ej. el filtro de estado del panel);
+ * la caja y los contadores por estado siempre se calculan sobre todos los pedidos.
+ */
+export function summarize(list: OrderWithItems[], opts: { statuses?: readonly OrderStatus[] } = {}) {
+  const counted = opts.statuses ?? ACTIVE_STATUSES;
   const rows = new Map<string, VarietyRow>(
     VARIETIES.map((v) => [
       v.id,
@@ -29,13 +35,15 @@ export function summarize(list: OrderWithItems[]) {
 
   for (const o of list) {
     byStatus[o.status] += 1;
-    if (!ACTIVE_STATUSES.includes(o.status)) continue;
 
-    const t = orderTotals(o);
-    sold += t.total;
-    depositsCollected += o.depositPaid;
-    if (o.status !== "entregado") balanceToCollect += t.balance;
+    if (ACTIVE_STATUSES.includes(o.status)) {
+      const t = orderTotals(o);
+      sold += t.total;
+      depositsCollected += o.depositPaid;
+      if (o.status !== "entregado") balanceToCollect += t.balance;
+    }
 
+    if (!counted.includes(o.status)) continue;
     for (const it of o.items) {
       const row = rows.get(it.variety);
       if (!row) continue; // variedad dada de baja del catálogo

@@ -17,9 +17,10 @@ export default async function AdminHome({ searchParams }: { searchParams: Promis
   const sp = await searchParams;
   const [all, origin] = await Promise.all([getAllOrders(), publicOrigin()]);
   const { deliveryDayLabel } = saleSettings();
-  const s = summarize(all);
 
   const estado = ORDER_STATUSES.includes(sp.estado as OrderStatus) ? (sp.estado as OrderStatus) : undefined;
+  // La tabla por variedad sigue el filtro de estado; caja y contadores siempre son generales.
+  const s = summarize(all, estado ? { statuses: [estado] } : {});
   const punto = PICKUP_POINTS.some((p) => p.id === sp.punto) ? sp.punto : undefined;
   const q = sp.q?.trim().toLowerCase() ?? "";
   const qDigits = q.replace(/\D/g, "");
@@ -49,8 +50,14 @@ export default async function AdminHome({ searchParams }: { searchParams: Promis
       </section>
 
       <section className="overflow-x-auto rounded-2xl bg-white p-4 shadow-sm">
-        <h2 className="font-display text-xl font-extrabold">Por variedad</h2>
-        <p className="text-sm text-stone-600">Activos = todo lo no cancelado. Confirmadas = con seña recibida.</p>
+        <h2 className="font-display text-xl font-extrabold">
+          Por variedad{estado && <span className="text-stone-500"> · {STATUS_META[estado].label}</span>}
+        </h2>
+        <p className="text-sm text-stone-600">
+          {estado
+            ? `Solo pedidos en estado «${STATUS_META[estado].label}». Elegí «Todos» para ver el total activo.`
+            : "Activos = todo lo no cancelado. Confirmadas = con seña recibida."}
+        </p>
         <table className="mt-3 w-full min-w-[520px] text-left text-sm">
           <thead className="text-stone-500">
             <tr>
@@ -60,8 +67,8 @@ export default async function AdminHome({ searchParams }: { searchParams: Promis
                   {p.name}
                 </th>
               ))}
-              <th className="py-2 text-right font-semibold">Activos</th>
-              <th className="py-2 text-right font-semibold">Confirmadas</th>
+              <th className="py-2 text-right font-semibold">{estado ? "Total" : "Activos"}</th>
+              {!estado && <th className="py-2 text-right font-semibold">Confirmadas</th>}
             </tr>
           </thead>
           <tbody className="divide-y divide-stone-100">
@@ -74,7 +81,7 @@ export default async function AdminHome({ searchParams }: { searchParams: Promis
                   </td>
                 ))}
                 <td className="py-2 text-right font-semibold tabular-nums">{v.active || "–"}</td>
-                <td className="py-2 text-right tabular-nums">{v.confirmed || "–"}</td>
+                {!estado && <td className="py-2 text-right tabular-nums">{v.confirmed || "–"}</td>}
               </tr>
             ))}
           </tbody>
@@ -90,7 +97,7 @@ export default async function AdminHome({ searchParams }: { searchParams: Promis
                 {s.totals.active}
                 <span className="block text-xs font-normal text-stone-500">{s.totals.active % 6 === 0 && s.totals.active > 0 ? unitsLabel(s.totals.active) : ""}</span>
               </td>
-              <td className="py-2 text-right tabular-nums">{s.totals.confirmed}</td>
+              {!estado && <td className="py-2 text-right tabular-nums">{s.totals.confirmed}</td>}
             </tr>
           </tfoot>
         </table>

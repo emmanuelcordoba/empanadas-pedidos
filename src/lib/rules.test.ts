@@ -114,4 +114,14 @@ describe("totales y resumen", () => {
     expect(s.money).toEqual({ sold: 37_500, depositsCollected: 14_000, balanceToCollect: 23_500 });
     expect(s.byStatus.cancelado).toBe(1);
   });
+
+  it("la tabla por variedad sigue el filtro de estado; caja y contadores no", () => {
+    const soloEspera = summarize(orders, { statuses: ["esperando_sena"] });
+    expect(soloEspera.totals.active).toBe(6);
+    expect(soloEspera.varieties.find((v) => v.id === "carne")!.byPoint).toMatchObject({ sur: 0, modelo: 6 });
+    const cancelados = summarize(orders, { statuses: ["cancelado"] });
+    expect(cancelados.varieties.find((v) => v.id === "caprese")!.active).toBe(12);
+    expect(cancelados.money).toEqual(summarize(orders).money);
+    expect(cancelados.byStatus).toEqual(summarize(orders).byStatus);
+  });
 });
