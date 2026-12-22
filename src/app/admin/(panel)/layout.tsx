@@ -28,6 +28,9 @@ export default async function PanelLayout({ children }: { children: React.ReactN
               <Link href="/admin/stock" className={link}>
                 Stock
               </Link>
+              <Link href="/admin/proveedor" className={link}>
+                Proveedor
+              </Link>
               <Link href="/admin/usuarios" className={link}>
                 Usuarios
               </Link>

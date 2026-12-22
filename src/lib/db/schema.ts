@@ -80,6 +80,41 @@ export const orderItems = pgTable(
  */
 export const stockMovementKind = pgEnum("stock_movement_kind", ["compra", "ajuste"]);
 
+/** Pedidos al proveedor: se encargan (pendiente) y al recibirse generan movimientos de stock. */
+export const purchaseOrderStatus = pgEnum("purchase_order_status", ["pendiente", "recibido", "cancelado"]);
+
+export const purchaseOrders = pgTable(
+  "purchase_orders",
+  {
+    id: serial().primaryKey(),
+    status: purchaseOrderStatus().notNull().default("pendiente"),
+    /** Fecha de entrega acordada con el proveedor (texto libre corto, ej. "23/12 a la mañana"). */
+    expectedAt: text(),
+    note: text(),
+    createdBy: integer().references(() => users.id, { onDelete: "set null" }),
+    receivedBy: integer().references(() => users.id, { onDelete: "set null" }),
+    receivedAt: timestamp({ withTimezone: true }),
+    createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index().on(t.status)],
+);
+
+export const purchaseOrderItems = pgTable(
+  "purchase_order_items",
+  {
+    purchaseOrderId: integer()
+      .notNull()
+      .references(() => purchaseOrders.id, { onDelete: "cascade" }),
+    variety: text().notNull(),
+    /** Unidades encargadas. */
+    quantity: integer().notNull(),
+    /** Unidades que efectivamente llegaron (null hasta recibir). */
+    receivedQuantity: integer(),
+    pricePerDozen: integer().notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.purchaseOrderId, t.variety] })],
+);
+
 export const stockMovements = pgTable(
   "stock_movements",
   {
@@ -89,9 +124,11 @@ export const stockMovements = pgTable(
     kind: stockMovementKind().notNull(),
     note: text(),
     userId: integer().references(() => users.id, { onDelete: "set null" }),
+    /** Si el movimiento viene de recibir un pedido al proveedor (permite deshacer la recepción). */
+    purchaseOrderId: integer().references(() => purchaseOrders.id, { onDelete: "set null" }),
     createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [index().on(t.variety)],
+  (t) => [index().on(t.variety), index().on(t.purchaseOrderId)],
 );
 
 /** Historial de cambios de estado: quién cambió qué y cuándo (auditoría simple). */
@@ -136,3 +173,15 @@ export type UserRole = User["role"];
 export const stockMovementsRelations = relations(stockMovements, ({ one }) => ({
   user: one(users, { fields: [stockMovements.userId], references: [users.id] }),
 }));
+
+export const purchaseOrdersRelations = relations(purchaseOrders, ({ many }) => ({
+  items: many(purchaseOrderItems),
+}));
+
+export const purchaseOrderItemsRelations = relations(purchaseOrderItems, ({ one }) => ({
+  purchaseOrder: one(purchaseOrders, { fields: [purchaseOrderItems.purchaseOrderId], references: [purchaseOrders.id] }),
+}));
+
+export type PurchaseOrder = typeof purchaseOrders.$inferSelect;
+export type PurchaseOrderItem = typeof purchaseOrderItems.$inferSelect;
+export type PurchaseOrderWithItems = PurchaseOrder & { items: PurchaseOrderItem[] };

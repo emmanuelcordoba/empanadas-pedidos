@@ -2,7 +2,7 @@ import "server-only";
 import { desc } from "drizzle-orm";
 import { headers } from "next/headers";
 import { db } from "./db";
-import { orders, stockMovements } from "./db/schema";
+import { orders, purchaseOrders, stockMovements, users } from "./db/schema";
 
 /**
  * Para una venta de fin de semana (cientos de pedidos como mucho) traer todo y filtrar en memoria
@@ -18,6 +18,17 @@ export function getStockMovements() {
     with: { user: { columns: { name: true } } },
     orderBy: [desc(stockMovements.createdAt), desc(stockMovements.id)],
   });
+}
+
+/** Pedidos al proveedor con sus ítems, del más nuevo al más viejo. */
+export function getPurchaseOrders() {
+  return db.query.purchaseOrders.findMany({ with: { items: true }, orderBy: [desc(purchaseOrders.createdAt)] });
+}
+
+/** id → nombre de los usuarios (para mostrar quién hizo qué). */
+export async function getUserNames(): Promise<Record<number, string>> {
+  const rows = await db.select({ id: users.id, name: users.name }).from(users);
+  return Object.fromEntries(rows.map((u) => [u.id, u.name]));
 }
 
 /** Origen público (https://dominio) para armar links al cliente desde el panel. */

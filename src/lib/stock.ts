@@ -20,6 +20,10 @@ export type StockRow = {
   pending: number;
   /** Lo que quedaría si se confirman todos los pendientes. */
   afterPending: number;
+  /** Unidades encargadas al proveedor que todavía no llegaron. */
+  ordered: number;
+  /** afterPending + ordered: cómo queda todo cuando llegue lo encargado. */
+  withOrdered: number;
 };
 
 /**
@@ -27,10 +31,22 @@ export type StockRow = {
  * Como se recalcula desde el estado actual de los pedidos, cancelar, editar o volver
  * a "esperando seña" corrige el stock sin lógica extra. Pura y testeable.
  */
-export function computeStock(movements: Pick<StockMovement, "variety" | "quantity">[], orders: OrderWithItems[]) {
+export function computeStock(
+  movements: Pick<StockMovement, "variety" | "quantity">[],
+  orders: OrderWithItems[],
+  /** Ítems de pedidos al proveedor pendientes de recibir. */
+  incoming: { variety: string; quantity: number }[] = [],
+) {
   const rows = new Map<string, StockRow>(
-    VARIETIES.map((v) => [v.id, { id: v.id, name: v.name, loaded: 0, committed: 0, available: 0, pending: 0, afterPending: 0 }]),
+    VARIETIES.map((v) => [
+      v.id,
+      { id: v.id, name: v.name, loaded: 0, committed: 0, available: 0, pending: 0, afterPending: 0, ordered: 0, withOrdered: 0 },
+    ]),
   );
+  for (const it of incoming) {
+    const r = rows.get(it.variety);
+    if (r) r.ordered += it.quantity;
+  }
 
   for (const m of movements) {
     const r = rows.get(m.variety);
@@ -50,6 +66,7 @@ export function computeStock(movements: Pick<StockMovement, "variety" | "quantit
   for (const r of rows.values()) {
     r.available = r.loaded - r.committed;
     r.afterPending = r.available - r.pending;
+    r.withOrdered = r.afterPending + r.ordered;
   }
 
   const list = [...rows.values()];
@@ -57,7 +74,7 @@ export function computeStock(movements: Pick<StockMovement, "variety" | "quantit
     rows: list,
     byVariety: Object.fromEntries(list.map((r) => [r.id, r])) as Record<string, StockRow>,
     /** true si alguna vez se cargó stock: antes de eso no se muestran avisos. */
-    enabled: movements.length > 0,
+    enabled: movements.length > 0 || incoming.length > 0,
   };
 }
 
@@ -66,4 +83,17 @@ export function shortages(order: Pick<OrderWithItems, "items">, byVariety: Recor
   return order.items
     .map((it) => ({ variety: it.variety, name: byVariety[it.variety]?.name ?? it.variety, missing: it.quantity - (byVariety[it.variety]?.available ?? 0) }))
     .filter((s) => s.missing > 0);
+}
+
+/**
+ * Sugerencia para el próximo pedido al proveedor: lo que falta para cubrir confirmados y pendientes,
+ * descontando lo ya encargado, redondeado hacia arriba a medias docenas.
+ */
+export function suggestPurchase(rows: StockRow[]): Record<string, number> {
+  return Object.fromEntries(
+    rows.map((r) => {
+      const missing = Math.max(0, -r.withOrdered);
+      return [r.id, Math.ceil(missing / 6) * 6];
+    }),
+  );
 }

@@ -41,6 +41,17 @@ export const PRICING = {
   maxUnits: 240,
 } as const;
 
+/** Precio sugerido del proveedor por docena (ARS). Se puede cambiar en cada pedido al proveedor. */
+export const SUPPLIER_PRICE_PER_DOZEN: Record<VarietyId, number> = {
+  carne: 9_300,
+  "ternera-muzza": 9_300,
+  "jamon-muzza": 9_300,
+  pollo: 8_400,
+  "cebolla-muzza": 8_400,
+  caprese: 8_400,
+  sfijas: 8_400,
+};
+
 export const FULFILLMENTS = ["retiro", "delivery"] as const;
 export type Fulfillment = (typeof FULFILLMENTS)[number];
 

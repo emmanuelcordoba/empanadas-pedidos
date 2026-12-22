@@ -44,3 +44,26 @@ describe("computeStock", () => {
     expect(computeStock([], []).enabled).toBe(false);
   });
 });
+
+describe("pedidos al proveedor en el stock", () => {
+  it("lo encargado no suma al disponible pero sí a 'con lo encargado', y la sugerencia cubre el faltante", async () => {
+    const { suggestPurchase } = await import("./stock");
+    const s = computeStock([{ variety: "carne", quantity: 12 }], [order(1, "confirmado", true, { carne: 24 }), order(2, "esperando_sena", false, { carne: 10, pollo: 6 })], [
+      { variety: "carne", quantity: 6 },
+    ]);
+    expect(s.byVariety.carne).toMatchObject({ available: -12, afterPending: -22, ordered: 6, withOrdered: -16 });
+    expect(suggestPurchase(s.rows)).toMatchObject({ carne: 18, pollo: 6, caprese: 0 }); // 16 → 18 (medias docenas)
+  });
+});
+
+describe("purchaseTotals", () => {
+  it("calcula unidades y costo por docena; recibido usa lo que llegó", async () => {
+    const { purchaseTotals } = await import("./purchase");
+    const items = [
+      { purchaseOrderId: 1, variety: "carne", quantity: 48, receivedQuantity: 42, pricePerDozen: 9300 },
+      { purchaseOrderId: 1, variety: "pollo", quantity: 42, receivedQuantity: 42, pricePerDozen: 8400 },
+    ];
+    expect(purchaseTotals({ status: "pendiente", items })).toEqual({ units: 90, cost: 37_200 + 29_400 });
+    expect(purchaseTotals({ status: "recibido", items })).toEqual({ units: 84, cost: 32_550 + 29_400 });
+  });
+});

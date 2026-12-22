@@ -1,7 +1,9 @@
 import { requireAdmin } from "@/lib/auth";
 import { varietyName } from "@/lib/config";
 import { formatDateTime } from "@/lib/format";
-import { getAllOrders, getStockMovements } from "@/lib/queries";
+import Link from "next/link";
+import { incomingItems } from "@/lib/purchase";
+import { getAllOrders, getPurchaseOrders, getStockMovements } from "@/lib/queries";
 import { computeStock } from "@/lib/stock";
 import { StockForm } from "./stock-form";
 
@@ -10,8 +12,8 @@ const tone = (n: number) => (n < 0 ? "text-rose-700" : n === 0 ? "text-stone-400
 
 export default async function StockPage() {
   await requireAdmin();
-  const [movements, orders] = await Promise.all([getStockMovements(), getAllOrders()]);
-  const stock = computeStock(movements, orders);
+  const [movements, orders, pos] = await Promise.all([getStockMovements(), getAllOrders(), getPurchaseOrders()]);
+  const stock = computeStock(movements, orders, incomingItems(pos));
   const missing = stock.rows.filter((r) => r.available < 0);
 
   return (
@@ -27,7 +29,7 @@ export default async function StockPage() {
             <strong>{missing.map((r) => `${r.name} (faltan ${-r.available})`).join(", ")}</strong>. Encargá más o registrá la compra.
           </p>
         )}
-        <table className="mt-4 w-full min-w-[640px] text-left text-sm">
+        <table className="mt-4 w-full min-w-[820px] text-left text-sm">
           <thead className="text-stone-500">
             <tr>
               <th className="py-2 font-semibold">Variedad</th>
@@ -36,6 +38,8 @@ export default async function StockPage() {
               <th className="py-2 text-right font-semibold">Disponible</th>
               <th className="py-2 text-right font-semibold">Sin confirmar</th>
               <th className="py-2 text-right font-semibold">Si se confirman</th>
+              <th className="py-2 text-right font-semibold">Encargado</th>
+              <th className="py-2 text-right font-semibold">Con lo encargado</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-stone-100">
@@ -47,12 +51,19 @@ export default async function StockPage() {
                 <td className={`py-2 text-right text-base font-bold tabular-nums ${tone(r.available)}`}>{r.available}</td>
                 <td className="py-2 text-right tabular-nums">{num(r.pending)}</td>
                 <td className={`py-2 text-right tabular-nums ${tone(r.afterPending)}`}>{r.afterPending}</td>
+                <td className="py-2 text-right tabular-nums">{num(r.ordered)}</td>
+                <td className={`py-2 text-right font-semibold tabular-nums ${tone(r.withOrdered)}`}>{r.withOrdered}</td>
               </tr>
             ))}
           </tbody>
         </table>
         <p className="mt-2 text-xs text-stone-500">
           «Sin confirmar» son pedidos esperando seña o cotización: todavía no descuentan. «Si se confirman» muestra cómo quedaría el stock.
+          «Encargado» es lo pedido al proveedor que todavía no llegó; se suma al stock al marcarlo como recibido en{" "}
+          <Link href="/admin/proveedor" className="underline">
+            Proveedor
+          </Link>
+          .
         </p>
       </section>
 

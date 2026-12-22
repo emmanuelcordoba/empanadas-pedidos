@@ -36,6 +36,13 @@
       "when": 1797961645912,
       "tag": "0004_stock",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1797962199614,
+      "tag": "0005_pedidos_proveedor",
+      "breakpoints": true
     }
   ]
 }

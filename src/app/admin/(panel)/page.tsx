@@ -3,7 +3,8 @@ import { PICKUP_POINTS } from "@/lib/config";
 import { requireAdmin } from "@/lib/auth";
 import { saleSettings } from "@/lib/env";
 import { formatMoney } from "@/lib/format";
-import { getAllOrders, getStockMovements, publicOrigin } from "@/lib/queries";
+import { incomingItems } from "@/lib/purchase";
+import { getAllOrders, getPurchaseOrders, getStockMovements, publicOrigin } from "@/lib/queries";
 import { computeStock, shortages, STOCK_PENDING } from "@/lib/stock";
 import { unitsLabel } from "@/lib/pricing";
 import { ORDER_STATUSES, STATUS_META, type OrderStatus } from "@/lib/status";
@@ -17,8 +18,8 @@ export default async function AdminHome({ searchParams }: { searchParams: Promis
   // Se valida también acá: el layout no se vuelve a ejecutar en todas las navegaciones.
   await requireAdmin();
   const sp = await searchParams;
-  const [all, origin, movements] = await Promise.all([getAllOrders(), publicOrigin(), getStockMovements()]);
-  const stock = computeStock(movements, all);
+  const [all, origin, movements, pos] = await Promise.all([getAllOrders(), publicOrigin(), getStockMovements(), getPurchaseOrders()]);
+  const stock = computeStock(movements, all, incomingItems(pos));
   const { deliveryDayLabel } = saleSettings();
 
   const estado = ORDER_STATUSES.includes(sp.estado as OrderStatus) ? (sp.estado as OrderStatus) : undefined;
