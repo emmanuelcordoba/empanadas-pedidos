@@ -67,3 +67,18 @@ describe("purchaseTotals", () => {
     expect(purchaseTotals({ status: "recibido", items })).toEqual({ units: 84, cost: 32_550 + 29_400 });
   });
 });
+
+describe("docenas del proveedor", () => {
+  it("convierte docenas de a media docena a unidades y rechaza fracciones raras", async () => {
+    const { dozensToUnits, dozensShort } = await import("./purchase");
+    expect(dozensToUnits("1.5")).toBe(18);
+    expect(dozensToUnits("2,5")).toBe(30);
+    expect(dozensToUnits("0.5")).toBe(6);
+    expect(dozensToUnits("")).toBe(0);
+    expect(dozensToUnits("1.25")).toBeNull();
+    expect(dozensToUnits("-1")).toBeNull();
+    expect(dozensShort(18)).toBe("1½");
+    expect(dozensShort(6)).toBe("½");
+    expect(dozensShort(48)).toBe("4");
+  });
+});

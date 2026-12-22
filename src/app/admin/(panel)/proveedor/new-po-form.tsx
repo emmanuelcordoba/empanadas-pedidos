@@ -4,8 +4,10 @@ import { useActionState, useState } from "react";
 import { SUPPLIER_PRICE_PER_DOZEN, VARIETIES, type VarietyId } from "@/lib/config";
 import { formatMoney } from "@/lib/format";
 import { unitsLabel } from "@/lib/pricing";
+import { dozensToUnits } from "@/lib/purchase";
 import { createPurchaseOrder, type PurchaseFormState } from "../../purchase-actions";
 
+/** qty en docenas (texto del input: "1", "1.5"…); se convierte a unidades al guardar. */
 type Row = { qty: string; price: string };
 const empty = (): Record<string, Row> =>
   Object.fromEntries(VARIETIES.map((v) => [v.id, { qty: "", price: String(SUPPLIER_PRICE_PER_DOZEN[v.id as VarietyId]) }]));
@@ -26,16 +28,24 @@ export function NewPurchaseOrderForm({ suggestion }: { suggestion: Record<string
 
   const hasSuggestion = Object.values(suggestion).some((n) => n > 0);
   const set = (id: string, k: keyof Row, v: string) => setRows((r) => ({ ...r, [id]: { ...r[id], [k]: v } }));
+  // La sugerencia viene en unidades (múltiplos de 6): se pasa a docenas.
   const fill = () =>
-    setRows((r) => Object.fromEntries(Object.entries(r).map(([id, row]) => [id, { ...row, qty: suggestion[id] ? String(suggestion[id]) : "" }])));
+    setRows((r) => Object.fromEntries(Object.entries(r).map(([id, row]) => [id, { ...row, qty: suggestion[id] ? String(suggestion[id] / 12) : "" }])));
+  const units = (row: Row) => dozensToUnits(row.qty) ?? 0;
+  const step = (id: string, delta: number) =>
+    setRows((r) => {
+      const next = Math.max(0, units(r[id]) / 12 + delta);
+      return { ...r, [id]: { ...r[id], qty: next === 0 ? "" : String(next) } };
+    });
 
-  const totalUnits = Object.values(rows).reduce((a, r) => a + (Number(r.qty) || 0), 0);
-  const totalCost = Object.values(rows).reduce((a, r) => a + Math.round(((Number(r.qty) || 0) * (Number(r.price) || 0)) / 12), 0);
+  const invalid = Object.values(rows).some((r) => dozensToUnits(r.qty) === null);
+  const totalUnits = Object.values(rows).reduce((a, r) => a + units(r), 0);
+  const totalCost = Object.values(rows).reduce((a, r) => a + Math.round((units(r) * (Number(r.price) || 0)) / 12), 0);
 
   return (
     <form action={action} className="grid gap-4">
       <div className="flex flex-wrap items-center gap-3">
-        <p className="text-sm text-stone-600">Cantidades en unidades (1 docena = 12). El precio es por docena y se puede cambiar.</p>
+        <p className="text-sm text-stone-600">Cantidades en docenas, de a media docena (− / + suman ½). El precio es por docena y se puede cambiar.</p>
         {hasSuggestion && (
           <button type="button" onClick={fill} className="ml-auto rounded-xl border border-violet-700 px-3 py-2 text-sm font-semibold text-violet-800">
             Completar con lo que falta
@@ -47,7 +57,7 @@ export function NewPurchaseOrderForm({ suggestion }: { suggestion: Record<string
           <thead className="text-stone-500">
             <tr>
               <th className="py-2 font-semibold">Variedad</th>
-              <th className="py-2 font-semibold">Unidades</th>
+              <th className="py-2 font-semibold">Docenas</th>
               <th className="py-2 font-semibold">Precio x docena</th>
               <th className="py-2 text-right font-semibold">Subtotal</th>
             </tr>
@@ -55,24 +65,43 @@ export function NewPurchaseOrderForm({ suggestion }: { suggestion: Record<string
           <tbody className="divide-y divide-stone-100">
             {VARIETIES.map((v) => {
               const r = rows[v.id];
-              const q = Number(r.qty) || 0;
+              const q = dozensToUnits(r.qty);
               return (
                 <tr key={v.id}>
                   <td className="py-2 font-medium">{v.name}</td>
                   <td className="py-2">
-                    <input
-                      name={`qty_${v.id}`}
-                      type="number"
-                      min={0}
-                      step={1}
-                      inputMode="numeric"
-                      placeholder="0"
-                      value={r.qty}
-                      onChange={(e) => set(v.id, "qty", e.target.value)}
-                      aria-label={`Unidades de ${v.name}`}
-                      className="w-24 rounded-lg border border-stone-300 px-2 py-1.5 text-center font-semibold"
-                    />
-                    {q > 0 && q % 6 === 0 && <span className="ml-2 text-xs text-stone-500">{unitsLabel(q)}</span>}
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => step(v.id, -0.5)}
+                        disabled={!q}
+                        aria-label={`Restar media docena de ${v.name}`}
+                        className="size-9 rounded-full border border-stone-300 font-bold disabled:opacity-30"
+                      >
+                        −
+                      </button>
+                      <input
+                        name={`doc_${v.id}`}
+                        type="number"
+                        min={0}
+                        step={0.5}
+                        inputMode="decimal"
+                        placeholder="0"
+                        value={r.qty}
+                        onChange={(e) => set(v.id, "qty", e.target.value)}
+                        aria-label={`Docenas de ${v.name}`}
+                        className={`w-20 rounded-lg border px-2 py-1.5 text-center font-semibold ${q === null ? "border-rose-500 text-rose-700" : "border-stone-300"}`}
+                      />
+                      <button
+                        type="button"
+                        onClick={() => step(v.id, 0.5)}
+                        aria-label={`Sumar media docena de ${v.name}`}
+                        className="size-9 rounded-full bg-brasa font-bold text-crema"
+                      >
+                        +
+                      </button>
+                      <span className="ml-1 w-44 text-xs whitespace-nowrap text-stone-500">{q === null ? "De a media docena" : q > 0 ? `${unitsLabel(q)} · ${q} u.` : ""}</span>
+                    </div>
                   </td>
                   <td className="py-2">
                     <input
@@ -87,7 +116,7 @@ export function NewPurchaseOrderForm({ suggestion }: { suggestion: Record<string
                       className="w-28 rounded-lg border border-stone-300 px-2 py-1.5"
                     />
                   </td>
-                  <td className="py-2 text-right tabular-nums">{q > 0 ? formatMoney(Math.round((q * (Number(r.price) || 0)) / 12)) : "–"}</td>
+                  <td className="py-2 text-right tabular-nums">{q ? formatMoney(Math.round((q * (Number(r.price) || 0)) / 12)) : "–"}</td>
                 </tr>
               );
             })}
@@ -96,7 +125,7 @@ export function NewPurchaseOrderForm({ suggestion }: { suggestion: Record<string
             <tr>
               <td className="py-2">Total</td>
               <td className="py-2">
-                {totalUnits} u.{totalUnits > 0 && totalUnits % 6 === 0 ? ` · ${unitsLabel(totalUnits)}` : ""}
+                {totalUnits > 0 ? `${unitsLabel(totalUnits)} · ${totalUnits} u.` : "0"}
               </td>
               <td />
               <td className="py-2 text-right tabular-nums">{formatMoney(totalCost)}</td>
@@ -129,7 +158,7 @@ export function NewPurchaseOrderForm({ suggestion }: { suggestion: Record<string
         </label>
       </div>
       <div className="flex flex-wrap items-center gap-3">
-        <button type="submit" disabled={pending || totalUnits === 0} className="rounded-xl bg-brasa px-5 py-2.5 font-bold text-crema disabled:opacity-40">
+        <button type="submit" disabled={pending || totalUnits === 0 || invalid} className="rounded-xl bg-brasa px-5 py-2.5 font-bold text-crema disabled:opacity-40">
           {pending ? "Guardando…" : "Registrar pedido al proveedor"}
         </button>
         {state.error && <p className="text-sm text-rose-700">{state.error}</p>}

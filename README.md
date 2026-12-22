@@ -18,7 +18,7 @@ Página pública para tomar pedidos y panel para gestionarlos. Next.js 16 (App R
 - Avisos: la tarjeta de un pedido sin confirmar indica si no alcanza el stock (se puede confirmar igual: queda negativo) y la tabla por variedad muestra el disponible. La web pública no se limita por stock.
 
 **Pedidos al proveedor (`/admin/proveedor`, solo admin)**
-- Se registra lo encargado (unidades y precio por docena, con precios sugeridos en `config.ts`), la entrega acordada y una nota.
+- Se registra lo encargado (en docenas, de a media docena, con botones ±; precio por docena, con precios sugeridos en `config.ts`), la entrega acordada y una nota.
 - «Completar con lo que falta» arma el pedido con lo necesario para cubrir confirmados y pendientes, descontando lo ya encargado (redondeado a medias docenas).
 - Al llegar: se ajusta lo que efectivamente vino y «Marcar recibido» lo suma al stock como compras vinculadas al pedido. «Deshacer recepción» las quita.
 - En Stock se ve lo «Encargado» y cómo queda «Con lo encargado».

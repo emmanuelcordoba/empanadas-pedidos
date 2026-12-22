@@ -7,10 +7,10 @@ import { requireAdmin } from "@/lib/auth";
 import { SUPPLIER_PRICE_PER_DOZEN, VARIETY_IDS } from "@/lib/config";
 import { db } from "@/lib/db";
 import { purchaseOrderItems, purchaseOrders, stockMovements } from "@/lib/db/schema";
+import { dozensToUnits } from "@/lib/purchase";
 
 export type PurchaseFormState = { ok?: string; error?: string };
 
-const units = z.coerce.number().int().min(0).max(10_000);
 const price = z.coerce.number().int().min(0).max(10_000_000);
 const poId = z.coerce.number().int().positive();
 
@@ -20,10 +20,12 @@ export async function createPurchaseOrder(_prev: PurchaseFormState, formData: Fo
   const user = await requireAdmin();
   const items: { variety: string; quantity: number; pricePerDozen: number }[] = [];
   for (const id of VARIETY_IDS) {
-    const q = units.safeParse(formData.get(`qty_${id}`) || 0);
+    // Cantidades en docenas, de a media docena (como trabaja el proveedor); se guardan en unidades.
+    const q = dozensToUnits(formData.get(`doc_${id}`));
     const p = price.safeParse(formData.get(`price_${id}`) || SUPPLIER_PRICE_PER_DOZEN[id]);
-    if (!q.success || !p.success) return { error: "Revisá cantidades y precios: tienen que ser números enteros positivos." };
-    if (q.data > 0) items.push({ variety: id, quantity: q.data, pricePerDozen: p.data });
+    if (q === null) return { error: "Las cantidades van en docenas, de a media docena (ej.: 1, 1.5, 2)." };
+    if (!p.success) return { error: "Revisá los precios: tienen que ser números enteros positivos." };
+    if (q > 0) items.push({ variety: id, quantity: q, pricePerDozen: p.data });
   }
   if (items.length === 0) return { error: "Cargá al menos una variedad." };
 
@@ -63,7 +65,9 @@ export async function receivePurchaseOrder(formData: FormData) {
 
     const movements: (typeof stockMovements.$inferInsert)[] = [];
     for (const it of po.items) {
-      const received = units.parse(formData.get(`recv_${it.variety}`) ?? it.quantity);
+      const raw = formData.get(`recv_doc_${it.variety}`);
+      const received = raw === null ? it.quantity : dozensToUnits(raw);
+      if (received === null) throw new Error("Lo recibido va en docenas, de a media docena.");
       await tx
         .update(purchaseOrderItems)
         .set({ receivedQuantity: received })

@@ -3,7 +3,7 @@ import { varietyName } from "@/lib/config";
 import type { PurchaseOrderWithItems } from "@/lib/db/schema";
 import { formatDateTime, formatMoney } from "@/lib/format";
 import { unitsLabel } from "@/lib/pricing";
-import { incomingItems, purchaseTotals } from "@/lib/purchase";
+import { dozensShort, incomingItems, purchaseTotals } from "@/lib/purchase";
 import { getAllOrders, getPurchaseOrders, getStockMovements, getUserNames } from "@/lib/queries";
 import { computeStock, suggestPurchase } from "@/lib/stock";
 import { receivePurchaseOrder, setPurchaseOrderCancelled, undoPurchaseReception } from "../../purchase-actions";
@@ -16,7 +16,7 @@ const STATUS = {
 } as const;
 
 const btn = "min-h-10 rounded-xl px-3 py-2 text-sm font-semibold";
-const qtyLabel = (n: number) => (n % 6 === 0 && n > 0 ? `${n} (${unitsLabel(n)})` : String(n));
+const qtyLabel = (n: number) => (n % 6 === 0 && n > 0 ? `${unitsLabel(n)} (${n} u.)` : `${n} u.`);
 
 export default async function SupplierPage() {
   await requireAdmin();
@@ -82,20 +82,26 @@ function PurchaseCard({ po, names }: { po: PurchaseOrderWithItems; names: Record
               {po.items.map((it) => (
                 <tr key={it.variety}>
                   <td className="py-1.5 font-medium">{varietyName(it.variety)}</td>
-                  <td className="py-1.5 text-right tabular-nums">{qtyLabel(it.quantity)}</td>
+                  <td className="py-1.5 text-right tabular-nums">{dozensShort(it.quantity)} doc.</td>
                   <td className="py-1.5 text-right tabular-nums">
                     {pending ? (
-                      <input
-                        name={`recv_${it.variety}`}
-                        type="number"
-                        min={0}
-                        step={1}
-                        defaultValue={it.quantity}
-                        aria-label={`Unidades recibidas de ${varietyName(it.variety)}`}
-                        className="w-20 rounded-lg border border-stone-300 px-2 py-1 text-center"
-                      />
+                      <span className="inline-flex items-center gap-1">
+                        <input
+                          name={`recv_doc_${it.variety}`}
+                          type="number"
+                          min={0}
+                          step={0.5}
+                          inputMode="decimal"
+                          defaultValue={it.quantity / 12}
+                          aria-label={`Docenas recibidas de ${varietyName(it.variety)}`}
+                          className="w-20 rounded-lg border border-stone-300 px-2 py-1 text-center"
+                        />
+                        <span className="text-xs text-stone-500">doc.</span>
+                      </span>
                     ) : po.status === "recibido" ? (
-                      <span className={it.receivedQuantity !== it.quantity ? "font-bold text-rose-700" : ""}>{it.receivedQuantity ?? "–"}</span>
+                      <span className={it.receivedQuantity !== it.quantity ? "font-bold text-rose-700" : ""}>
+                        {it.receivedQuantity === null ? "–" : `${dozensShort(it.receivedQuantity)} doc.`}
+                      </span>
                     ) : (
                       "–"
                     )}
@@ -108,7 +114,7 @@ function PurchaseCard({ po, names }: { po: PurchaseOrderWithItems; names: Record
         </div>
         <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-stone-100 pt-3">
           <p className="text-sm">
-            <strong>{qtyLabel(t.units)}</strong> unidades · <strong>{formatMoney(t.cost)}</strong>
+            <strong>{qtyLabel(t.units)}</strong> · <strong>{formatMoney(t.cost)}</strong>
             {po.status === "recibido" && po.receivedAt && (
               <span className="text-stone-500">
                 {" "}
