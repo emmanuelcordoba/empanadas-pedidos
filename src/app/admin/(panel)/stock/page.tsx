@@ -5,6 +5,7 @@ import Link from "next/link";
 import { incomingItems } from "@/lib/purchase";
 import { getAllOrders, getPurchaseOrders, getStockMovements } from "@/lib/queries";
 import { computeStock } from "@/lib/stock";
+import { StockOffer } from "../stock-offer";
 import { StockForm } from "./stock-form";
 
 const num = (n: number) => (n === 0 ? "–" : String(n));
@@ -18,6 +19,8 @@ export default async function StockPage() {
 
   return (
     <div className="grid gap-6">
+      <StockOffer rows={stock.rows} />
+
       <section className="overflow-x-auto rounded-2xl bg-white p-5 shadow-sm">
         <h1 className="font-display text-2xl font-extrabold">Stock por variedad</h1>
         <p className="text-sm text-stone-600">
@@ -52,7 +55,11 @@ export default async function StockPage() {
                 <td className="py-2 text-right tabular-nums">{num(r.pending)}</td>
                 <td className={`py-2 text-right tabular-nums ${tone(r.afterPending)}`}>{r.afterPending}</td>
                 <td className="py-2 text-right tabular-nums">{num(r.ordered)}</td>
-                <td className={`py-2 text-right font-semibold tabular-nums ${tone(r.withOrdered)}`}>{r.withOrdered}</td>
+                <td
+                  className={`py-2 text-right font-semibold tabular-nums ${r.afterPending <= 0 && r.withOrdered > 0 ? "rounded-lg bg-violet-50 text-violet-800" : tone(r.withOrdered)}`}
+                >
+                  {r.withOrdered}
+                </td>
               </tr>
             ))}
           </tbody>

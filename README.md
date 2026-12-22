@@ -22,6 +22,7 @@ Página pública para tomar pedidos y panel para gestionarlos. Next.js 16 (App R
 - «Completar con lo que falta» arma el pedido con lo necesario para cubrir confirmados y pendientes, descontando lo ya encargado (redondeado a medias docenas).
 - Al llegar: se ajusta lo que efectivamente vino y «Marcar recibido» lo suma al stock como compras vinculadas al pedido. «Deshacer recepción» las quita.
 - En Stock se ve lo «Encargado» y cómo queda «Con lo encargado».
+- «Para ofrecer» (en Stock y en el panel): semáforo por variedad, ya descontados confirmados y pendientes. Verde = disponible ahora; violeta = solo al llegar lo encargado; rojo = sin stock.
 
 **Usuarios y roles**
 - **Admin**: ve y gestiona todo, incluidos los usuarios (`/admin/usuarios`).

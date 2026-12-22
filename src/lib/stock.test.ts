@@ -82,3 +82,17 @@ describe("docenas del proveedor", () => {
     expect(dozensShort(48)).toBe("4");
   });
 });
+
+describe("offerStatus", () => {
+  it("clasifica en disponible ahora, al llegar el proveedor o sin stock", async () => {
+    const { offerStatus } = await import("./stock");
+    const s = computeStock(
+      [{ variety: "carne", quantity: 24 }, { variety: "pollo", quantity: 6 }],
+      [order(1, "confirmado", true, { pollo: 6 }), order(2, "esperando_sena", false, { carne: 6 })],
+      [{ variety: "carne", quantity: 12 }, { variety: "pollo", quantity: 12 }],
+    );
+    expect(offerStatus(s.byVariety.carne)).toEqual({ status: "ahora", now: 18, incoming: 12 });
+    expect(offerStatus(s.byVariety.pollo)).toEqual({ status: "al_llegar", now: 0, incoming: 12 });
+    expect(offerStatus(s.byVariety.caprese)).toEqual({ status: "sin_stock", now: 0, incoming: 0 });
+  });
+});

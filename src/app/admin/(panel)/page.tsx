@@ -11,6 +11,7 @@ import { ORDER_STATUSES, STATUS_META, type OrderStatus } from "@/lib/status";
 import { summarize } from "@/lib/summary";
 import { markConfirmedAsReady } from "../actions";
 import { OrderCard } from "./order-card";
+import { StockOffer } from "./stock-offer";
 
 type Search = { estado?: string; punto?: string; q?: string };
 
@@ -52,6 +53,8 @@ export default async function AdminHome({ searchParams }: { searchParams: Promis
         <Stat label="Señas cobradas" value={formatMoney(s.money.depositsCollected)} />
         <Stat label="Saldo a cobrar" value={formatMoney(s.money.balanceToCollect)} />
       </section>
+
+      {stock.enabled && <StockOffer rows={stock.rows} compact />}
 
       <section className="overflow-x-auto rounded-2xl bg-white p-4 shadow-sm">
         <h2 className="font-display text-xl font-extrabold">

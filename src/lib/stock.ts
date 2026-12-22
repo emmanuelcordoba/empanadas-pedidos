@@ -97,3 +97,18 @@ export function suggestPurchase(rows: StockRow[]): Record<string, number> {
     }),
   );
 }
+
+export type OfferStatus = "ahora" | "al_llegar" | "sin_stock";
+
+/**
+ * Qué se puede ofrecer de cada variedad, ya descontados confirmados y pendientes:
+ * - "ahora": alcanza con el stock actual.
+ * - "al_llegar": solo alcanza sumando lo encargado al proveedor (todavía no es stock).
+ * - "sin_stock": no alcanza ni con lo encargado.
+ */
+export function offerStatus(r: StockRow): { status: OfferStatus; now: number; incoming: number } {
+  const now = Math.max(0, r.afterPending);
+  const incoming = Math.max(0, r.withOrdered) - now;
+  const status: OfferStatus = now > 0 ? "ahora" : r.withOrdered > 0 ? "al_llegar" : "sin_stock";
+  return { status, now, incoming };
+}
