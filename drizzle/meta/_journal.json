@@ -29,6 +29,13 @@
       "when": 1797874323640,
       "tag": "0003_estado_listo",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797961645912,
+      "tag": "0004_stock",
+      "breakpoints": true
     }
   ]
 }

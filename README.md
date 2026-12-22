@@ -11,6 +11,12 @@ Página pública para tomar pedidos y panel para gestionarlos. Next.js 16 (App R
 - Al enviar, reciben un link privado `/pedido/<token>` con el estado, los montos y cómo pagar la seña.
 - Después de `ORDERS_CUTOFF`, el formulario se cierra solo.
 
+**Stock (`/admin/stock`, solo admin)**
+- Se cargan compras al proveedor y ajustes (+/−) por variedad, en unidades. Queda el historial con quién y cuándo.
+- Disponible = cargado − unidades de pedidos confirmados/listos/entregados. No se guarda: se calcula (`src/lib/stock.ts`), así cancelar, editar o volver a «esperando seña» lo corrige solo.
+- Solo descuentan los pedidos confirmados desde que existe el control (`orders.stock_counted`); los anteriores no.
+- Avisos: la tarjeta de un pedido sin confirmar indica si no alcanza el stock (se puede confirmar igual: queda negativo) y la tabla por variedad muestra el disponible. La web pública no se limita por stock.
+
 **Usuarios y roles**
 - **Admin**: ve y gestiona todo, incluidos los usuarios (`/admin/usuarios`).
 - **Cadete**: solo ve la hoja de ruta de su punto y marca entregas. Si entra a otra página, vuelve a su hoja.

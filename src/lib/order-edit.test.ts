@@ -20,6 +20,7 @@ const base: OrderWithItems = {
   deliveryFee: null,
   depositDue: 7_500,
   depositPaid: 0,
+  stockCounted: false,
   createdAt: new Date(),
   updatedAt: new Date(),
   items: [{ orderId: 7, variety: "carne", quantity: 12 }],

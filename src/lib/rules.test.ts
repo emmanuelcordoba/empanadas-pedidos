@@ -83,6 +83,7 @@ describe("totales y resumen", () => {
     notes: null,
     paymentMethod: "transferencia" as const,
     depositPaid: 0,
+    stockCounted: false,
     createdAt: new Date(),
     updatedAt: new Date(),
   };

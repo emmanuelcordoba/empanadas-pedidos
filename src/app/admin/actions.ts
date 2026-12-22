@@ -61,14 +61,15 @@ export async function setDeliveryFee(formData: FormData) {
 export async function registerDeposit(formData: FormData) {
   const user = await requireAdmin();
   const data = z.object({ id, paid: amount }).parse(Object.fromEntries(formData));
-  await transition(user.id, data.id, "confirmado", { depositPaid: data.paid }, `Seña recibida: $${data.paid}`);
+  // stockCounted: desde esta confirmación sus unidades se descuentan del stock.
+  await transition(user.id, data.id, "confirmado", { depositPaid: data.paid, stockCounted: true }, `Seña recibida: $${data.paid}`);
 }
 
 /** Confirma sin pedir seña (pedidos de confianza): seña exigida y pagada quedan en $0. */
 export async function confirmWithoutDeposit(formData: FormData) {
   const user = await requireAdmin();
   const data = z.object({ id }).parse(Object.fromEntries(formData));
-  await transition(user.id, data.id, "confirmado", { depositDue: 0, depositPaid: 0 }, "Confirmado sin seña");
+  await transition(user.id, data.id, "confirmado", { depositDue: 0, depositPaid: 0, stockCounted: true }, "Confirmado sin seña");
 }
 
 /** Cambios de estado sin datos extra: entregar, cancelar, reactivar, volver atrás. Solo admin. */

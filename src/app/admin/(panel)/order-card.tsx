@@ -29,7 +29,18 @@ function customerMessage(o: OrderWithItems, link: string, deliveryDay: string): 
   }
 }
 
-export function OrderCard({ order: o, origin, deliveryDay }: { order: OrderWithItems; origin: string; deliveryDay: string }) {
+export function OrderCard({
+  order: o,
+  origin,
+  deliveryDay,
+  stockShortage = [],
+}: {
+  order: OrderWithItems;
+  origin: string;
+  deliveryDay: string;
+  /** Variedades que no alcanzan con el stock disponible (solo pedidos sin confirmar). */
+  stockShortage?: { name: string; missing: number }[];
+}) {
   const t = orderTotals(o);
   const meta = STATUS_META[o.status];
   const link = `${origin}/pedido/${o.token}`;
@@ -65,6 +76,12 @@ export function OrderCard({ order: o, origin, deliveryDay }: { order: OrderWithI
       </ul>
 
       {o.notes && <p className="mt-2 rounded-lg bg-amber-50 p-2 text-sm">“{o.notes}”</p>}
+
+      {stockShortage.length > 0 && (
+        <p className="mt-2 rounded-lg bg-rose-50 p-2 text-sm text-rose-900">
+          Stock insuficiente: {stockShortage.map((s) => `${s.name} (faltan ${s.missing})`).join(", ")}. Podés confirmar igual; el stock queda en negativo.
+        </p>
+      )}
 
       <dl className="mt-3 grid grid-cols-2 gap-x-3 text-sm sm:grid-cols-4">
         <div>

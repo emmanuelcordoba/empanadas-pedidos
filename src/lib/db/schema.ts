@@ -51,6 +51,11 @@ export const orders = pgTable(
     deliveryFee: integer(),
     depositDue: integer().notNull(),
     depositPaid: integer().notNull().default(0),
+    /**
+     * true cuando el pedido se confirmó con el control de stock activo: sus unidades se descuentan
+     * mientras esté confirmado/listo/entregado. Los confirmados antes de existir el stock quedan en false.
+     */
+    stockCounted: boolean().notNull().default(false),
     createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
   },
@@ -67,6 +72,26 @@ export const orderItems = pgTable(
     quantity: integer().notNull(),
   },
   (t) => [primaryKey({ columns: [t.orderId, t.variety] })],
+);
+
+/**
+ * Movimientos de stock por variedad (en unidades): compras al proveedor (+) y ajustes (+/−).
+ * El disponible no se guarda: se calcula como movimientos − pedidos confirmados que descuentan.
+ */
+export const stockMovementKind = pgEnum("stock_movement_kind", ["compra", "ajuste"]);
+
+export const stockMovements = pgTable(
+  "stock_movements",
+  {
+    id: serial().primaryKey(),
+    variety: text().notNull(),
+    quantity: integer().notNull(),
+    kind: stockMovementKind().notNull(),
+    note: text(),
+    userId: integer().references(() => users.id, { onDelete: "set null" }),
+    createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index().on(t.variety)],
 );
 
 /** Historial de cambios de estado: quién cambió qué y cuándo (auditoría simple). */
@@ -105,4 +130,9 @@ export type Order = typeof orders.$inferSelect;
 export type OrderItem = typeof orderItems.$inferSelect;
 export type OrderWithItems = Order & { items: OrderItem[] };
 export type User = typeof users.$inferSelect;
+export type StockMovement = typeof stockMovements.$inferSelect;
 export type UserRole = User["role"];
+
+export const stockMovementsRelations = relations(stockMovements, ({ one }) => ({
+  user: one(users, { fields: [stockMovements.userId], references: [users.id] }),
+}));

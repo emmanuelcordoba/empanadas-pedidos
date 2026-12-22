@@ -2,7 +2,7 @@ import "server-only";
 import { desc } from "drizzle-orm";
 import { headers } from "next/headers";
 import { db } from "./db";
-import { orders } from "./db/schema";
+import { orders, stockMovements } from "./db/schema";
 
 /**
  * Para una venta de fin de semana (cientos de pedidos como mucho) traer todo y filtrar en memoria
@@ -10,6 +10,14 @@ import { orders } from "./db/schema";
  */
 export function getAllOrders() {
   return db.query.orders.findMany({ with: { items: true }, orderBy: [desc(orders.createdAt)] });
+}
+
+/** Movimientos de stock, del más nuevo al más viejo (con quién los cargó). */
+export function getStockMovements() {
+  return db.query.stockMovements.findMany({
+    with: { user: { columns: { name: true } } },
+    orderBy: [desc(stockMovements.createdAt), desc(stockMovements.id)],
+  });
 }
 
 /** Origen público (https://dominio) para armar links al cliente desde el panel. */

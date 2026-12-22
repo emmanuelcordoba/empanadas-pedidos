@@ -3,7 +3,8 @@ import { PICKUP_POINTS } from "@/lib/config";
 import { requireAdmin } from "@/lib/auth";
 import { saleSettings } from "@/lib/env";
 import { formatMoney } from "@/lib/format";
-import { getAllOrders, publicOrigin } from "@/lib/queries";
+import { getAllOrders, getStockMovements, publicOrigin } from "@/lib/queries";
+import { computeStock, shortages, STOCK_PENDING } from "@/lib/stock";
 import { unitsLabel } from "@/lib/pricing";
 import { ORDER_STATUSES, STATUS_META, type OrderStatus } from "@/lib/status";
 import { summarize } from "@/lib/summary";
@@ -16,7 +17,8 @@ export default async function AdminHome({ searchParams }: { searchParams: Promis
   // Se valida también acá: el layout no se vuelve a ejecutar en todas las navegaciones.
   await requireAdmin();
   const sp = await searchParams;
-  const [all, origin] = await Promise.all([getAllOrders(), publicOrigin()]);
+  const [all, origin, movements] = await Promise.all([getAllOrders(), publicOrigin(), getStockMovements()]);
+  const stock = computeStock(movements, all);
   const { deliveryDayLabel } = saleSettings();
 
   const estado = ORDER_STATUSES.includes(sp.estado as OrderStatus) ? (sp.estado as OrderStatus) : undefined;
@@ -70,6 +72,7 @@ export default async function AdminHome({ searchParams }: { searchParams: Promis
               ))}
               <th className="py-2 text-right font-semibold">{estado ? "Total" : "Activos"}</th>
               {!estado && <th className="py-2 text-right font-semibold">Confirmadas</th>}
+              {stock.enabled && <th className="py-2 text-right font-semibold">Stock disp.</th>}
             </tr>
           </thead>
           <tbody className="divide-y divide-stone-100">
@@ -83,6 +86,11 @@ export default async function AdminHome({ searchParams }: { searchParams: Promis
                 ))}
                 <td className="py-2 text-right font-semibold tabular-nums">{v.active || "–"}</td>
                 {!estado && <td className="py-2 text-right tabular-nums">{v.confirmed || "–"}</td>}
+                {stock.enabled && (
+                  <td className={`py-2 text-right font-semibold tabular-nums ${stock.byVariety[v.id].available < 0 ? "text-rose-700" : stock.byVariety[v.id].available === 0 ? "text-stone-400" : "text-emerald-800"}`}>
+                    {stock.byVariety[v.id].available}
+                  </td>
+                )}
               </tr>
             ))}
           </tbody>
@@ -99,6 +107,7 @@ export default async function AdminHome({ searchParams }: { searchParams: Promis
                 <span className="block text-xs font-normal text-stone-500">{s.totals.active % 6 === 0 && s.totals.active > 0 ? unitsLabel(s.totals.active) : ""}</span>
               </td>
               {!estado && <td className="py-2 text-right tabular-nums">{s.totals.confirmed}</td>}
+              {stock.enabled && <td className="py-2 text-right tabular-nums">{stock.rows.reduce((a, r) => a + r.available, 0)}</td>}
             </tr>
           </tfoot>
         </table>
@@ -155,7 +164,13 @@ export default async function AdminHome({ searchParams }: { searchParams: Promis
       <section className="grid gap-3 lg:grid-cols-2">
         {list.length === 0 && <p className="text-stone-600">No hay pedidos con estos filtros.</p>}
         {list.map((o) => (
-          <OrderCard key={o.id} order={o} origin={origin} deliveryDay={deliveryDayLabel} />
+          <OrderCard
+            key={o.id}
+            order={o}
+            origin={origin}
+            deliveryDay={deliveryDayLabel}
+            stockShortage={stock.enabled && STOCK_PENDING.includes(o.status) ? shortages(o, stock.byVariety) : []}
+          />
         ))}
       </section>
     </div>
